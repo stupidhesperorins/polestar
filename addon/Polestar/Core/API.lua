@@ -271,7 +271,7 @@ function DungeonAPI.GetTasks(key)
 				local satisfied = false
 				for _, dep in ipairs(group) do
 					local prerequisite = byID[dep]
-					if prerequisite and (prerequisite.status == "completed" or prerequisite.status == "superseded") and prerequisite.dataResolved then
+					if prerequisite and prerequisite.status == "completed" and prerequisite.dataResolved then
 						satisfied = true
 						break
 					end
