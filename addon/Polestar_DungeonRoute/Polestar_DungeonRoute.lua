@@ -84,22 +84,26 @@ local function refresh()
 		return
 	end
 	snapshot, message = result, nil
-	if not result.complete then return end
-
-	local following = nextDungeon(key)
-	if following then
+	local completedNames = {}
+	while result and result.complete do
+		completedNames[#completedNames + 1] = result.dungeon.name
+		local following = nextDungeon(key)
+		if not following then
+			DB.activeKey, DB.finished = nil, true
+			message = "所有副本关联任务均已完成。路线已结束，不再推荐其他任务。"
+			say(message)
+			return
+		end
 		local nextSnapshot, nextWhy = API.Dungeons.GetTasks(following.key)
 		if not nextSnapshot then
-			message = "当前副本已完成，但下一个副本数据暂不可用：" .. tostring(nextWhy)
+			message = "已完成当前副本，但下一个副本数据暂不可用：" .. tostring(nextWhy)
 			return
 		end
 		DB.activeKey = following.key
-		snapshot = nextSnapshot
-		say("已完成 " .. result.dungeon.name .. " 的全部关联任务，现进入 " .. following.name .. " 的任务清单。")
-	else
-		DB.activeKey, DB.finished = nil, true
-		message = "所有副本关联任务均已完成。路线已结束，不再推荐其他任务。"
-		say(message)
+		key, result, snapshot = following.key, nextSnapshot, nextSnapshot
+	end
+	if #completedNames > 0 then
+		say("已完成 " .. table.concat(completedNames, "、") .. " 的全部关联任务，现追踪 " .. snapshot.dungeon.name .. "。")
 	end
 end
 
@@ -286,11 +290,12 @@ events:RegisterEvent("QUEST_REMOVED")
 events:RegisterEvent("QUEST_TURNED_IN")
 events:RegisterEvent("QUEST_LOG_UPDATE")
 events:RegisterEvent("PLAYER_LEVEL_UP")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(self, event)
 	dirty = true
 	if event == "PLAYER_LOGIN" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
 		or event == "QUEST_TURNED_IN" or event == "QUEST_LOG_UPDATE" or event == "PLAYER_LEVEL_UP"
-		or event == "PLAYER_ENTERING_WORLD" then
+		or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
 		refresh()
 		if panel:IsShown() then render() end
 	end
