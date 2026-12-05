@@ -80,7 +80,7 @@ end
 
 local function dungeonTrack(player)
  local track = { status = "unavailable", title = "Dungeon quests", tasks = {}, choices = {}, remaining = 0 }
- if not (Dungeons.IsEnabled and Dungeons.IsEnabled() and Dungeons.List and Dungeons.PickupPlan and Dungeons.BestAt and Dungeons.OfferLevel) then
+ if not (Dungeons.IsEnabled and Dungeons.IsEnabled() and Dungeons.List and Dungeons.PickupPlan and Dungeons.OfferLevel) then
   track.reason = "disabled"
   return track
  end
@@ -90,8 +90,7 @@ local function dungeonTrack(player)
  for _, d in ipairs(Dungeons.List()) do
   local low, high = d.floor or d.minLevel, d.maxLevel
   local count = d.quests and d.quests[side] or 0
-  local best = low and math.max(Dungeons.BestAt(d.key) or low, low) or nil
-  if d.kind == "dungeon" and count > 0 and low and best and level >= best and (not high or level <= high)
+  if d.kind == "dungeon" and count > 0 and low and level >= low and (not high or level <= high)
    and not (Dungeons.EnemyCapital and Dungeons.EnemyCapital(d.key, side)) then
    local plan, reason = Dungeons.PickupPlan(d.key, true)
    if plan then
@@ -114,7 +113,7 @@ local function dungeonTrack(player)
       if ok and type(value) == "number" then distance = value end
      end
      track.choices[#track.choices + 1] = {
-      key = d.key, title = d.name, level = best, maxLevel = high,
+      key = d.key, title = d.name, level = low, maxLevel = high,
       tasks = tasks, remaining = #tasks, distance = distance,
       waiting = #(plan.waiting or {}),
      }
