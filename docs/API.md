@@ -239,5 +239,10 @@ the journal/Codex page is incomplete, the relationship is reported in
 `unresolved` and `complete` remains false. Missing optional alternatives
 do not block a group when another listed member is confirmed completed.
 
+`complete` becomes true only when every required quest task is confirmed
+completed or resolved by a valid mutually exclusive alternative, and all
+mandatory dependency conditions are satisfied. Optional chain candidates and
+preAny-only follow-up candidates do not by themselves hold the route open.
+
 The snapshot is read-only from the caller's perspective. These calls are
 additive and do not change API version 1.
