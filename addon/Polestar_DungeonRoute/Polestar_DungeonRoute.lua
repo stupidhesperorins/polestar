@@ -47,23 +47,49 @@ local function chooseInitial()
 end
 local currentTask
 
--- Prefer the next required quest that is available to accept. An accepted
--- quest stays in the snapshot, but it must not hold the navigation target
--- when another required quest in this same dungeon is already available.
--- If a chain has not unlocked its next step yet, keep guiding the active
--- quest rather than skipping its prerequisite.
+-- Keep navigation on the active task chain. When that chain unlocks its
+-- next required step, move the target forward immediately. In particular,
+-- an unlocked step marked inside=true means the chain has reached its
+-- dungeon-entry stage: guide to the dungeon entrance instead of continuing
+-- to point at the already accepted outdoor quest.
 local function chooseTask(result)
-	for _, task in ipairs(result and result.tasks or {}) do
-		if task.required and (task.status == "unresolved" or task.status == "missed_parent") then return nil end
-	end
-	local active
-	for _, task in ipairs(result and result.tasks or {}) do
-		if task.required and task.dataResolved ~= false then
-			if task.status == "available" then return task end
-			if not active and (task.status == "active" or task.status == "ready") then active = task end
+	local tasks = result and result.tasks or {}
+	local byID, active = {}, {}
+	for _, task in ipairs(tasks) do
+		byID[task.id] = task
+		if task.required and (task.status == "unresolved" or task.status == "missed_parent") then
+			return nil
+		end
+		if task.required and task.dataResolved ~= false
+			and (task.status == "active" or task.status == "ready") then
+			active[#active + 1] = task
 		end
 	end
-	return active
+
+	-- A follow-up is the explicit directed edge in the Codex quest graph.
+	-- Only required, resolved, currently available children may take over
+	-- navigation; unrelated available quests must not interrupt this chain.
+	for _, parent in ipairs(active) do
+		for _, childID in ipairs(parent.followUps or {}) do
+			local child = byID[childID]
+			if child and child.required and child.dataResolved ~= false
+				and child.status == "available" then
+				return child
+			end
+		end
+	end
+
+	-- No next step has unlocked yet: stay with the active task.
+	if active[1] then return active[1] end
+
+	-- No quest is active (for example, on a fresh character). Choose a
+	-- required task that is genuinely ready, never an optional chain hint.
+	for _, task in ipairs(tasks) do
+		if task.required and task.dataResolved ~= false and task.status == "available" then
+			return task
+		end
+	end
+	return nil
 end
 
 local function navigateTask(task)
