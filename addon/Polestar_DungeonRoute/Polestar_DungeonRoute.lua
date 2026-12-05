@@ -217,7 +217,7 @@ local function render()
 			or task.level and (" · 任务等级 " .. task.level) or ""
 		local label = prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. level .. "  (#" .. task.id .. ")"
 		if type(task.objectiveText) == "string" and task.objectiveText ~= "" then
-			label = label .. "\\n目标：" .. task.objectiveText
+			label = label .. "\n目标：" .. task.objectiveText
 		end
 		local row = addRow(label, y)
 		y = y - math.max(23, (row:GetStringHeight() or 19) + 4)
