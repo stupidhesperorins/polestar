@@ -154,6 +154,20 @@ function DungeonAPI.GetTasks(key)
 		end
 		local questFaction = q.faction or (fullRecord and rec.faction)
 		if questFaction and questFaction ~= side then return nil, "excluded" end
+		local taskObjectives = q.objectives
+		if (type(taskObjectives) ~= "table" or #taskObjectives == 0) and fullRecord then
+			taskObjectives = rec.objectives
+		end
+		local objectiveText = q and D.ObjectiveText and D.ObjectiveText(q) or nil
+		if not objectiveText and fullRecord and type(rec.objectives) == "table" then
+			local lines = {}
+			for _, objective in ipairs(rec.objectives) do
+				if type(objective.text) == "string" and objective.text ~= "" then
+					lines[#lines + 1] = objective.text
+				end
+			end
+			if #lines > 0 then objectiveText = table.concat(lines, "\\n") end
+		end
 
 		local item = {
 			id = id, title = q.title or (fullRecord and rec.title) or ("Quest " .. id),
@@ -162,9 +176,10 @@ function DungeonAPI.GetTasks(key)
 			faction = questFaction, inside = q.inside and true or false,
 			kind = kind, source = source, required = required and true or false,
 			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or (fullRecord and rec.closedBy) or {}),
-			start = copy(q.start), finish = copy(q.finish),
-			objectives = copy(q.objectives or (fullRecord and rec.objectives) or {}),
-			objectiveText = q and D.ObjectiveText and D.ObjectiveText(q) or nil,
+			start = copy(q.start or (fullRecord and rec.start)),
+			finish = copy(q.finish or (fullRecord and rec["end"])),
+			objectives = copy(taskObjectives or {}),
+			objectiveText = objectiveText,
 			prerequisites = {}, prerequisiteAny = {}, followUps = {},
 			dataResolved = fullRecord,
 			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel, q.closedBy or rec.closedBy) or "unresolved",
