@@ -252,6 +252,9 @@ function DungeonAPI.GetTasks(key)
 						if not found then item.prerequisites[#item.prerequisites + 1] = pre end
 					elseif item.required then
 						noteUnresolved(why == "excluded" and ("excluded-prerequisite:" .. pre) or pre, true)
+						if item.status ~= "active" and item.status ~= "ready" and item.status ~= "completed" then
+							item.status = "unresolved"
+						end
 					end
 				end
 				local anyGroup = {}
@@ -265,6 +268,9 @@ function DungeonAPI.GetTasks(key)
 					item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup
 				elseif #anyCandidates > 0 and item.required then
 					noteUnresolved("no-eligible-preAny-alternative:" .. id, true)
+					if item.status ~= "active" and item.status ~= "ready" and item.status ~= "completed" then
+						item.status = "unresolved"
+					end
 				end
 				if type(rec.parent) == "number" then
 					local parent, why = add(rec.parent, "quest_parent", "parent", item.required)
@@ -274,6 +280,9 @@ function DungeonAPI.GetTasks(key)
 						if not found then item.parents[#item.parents + 1] = rec.parent end
 					elseif item.required then
 						noteUnresolved(why == "excluded" and ("excluded-parent:" .. rec.parent) or rec.parent, true)
+						if item.status ~= "active" and item.status ~= "ready" and item.status ~= "completed" then
+							item.status = "unresolved"
+						end
 					end
 				end
 			end
