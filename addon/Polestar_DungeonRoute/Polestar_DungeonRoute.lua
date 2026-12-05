@@ -140,7 +140,7 @@ close:SetScript("OnClick", function() panel:Hide() end)
 
 local summaryText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 summaryText:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -48)
-summaryText:SetWidth(520)
+summaryText:SetWidth(340)
 summaryText:SetJustifyH("LEFT")
 
 local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
@@ -224,6 +224,28 @@ local function render()
 	content:SetHeight(math.max(1, -y))
 	scroll:SetVerticalScroll(0)
 end
+
+local refreshButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+refreshButton:SetSize(72, 22)
+refreshButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 370, -42)
+refreshButton:SetText("刷新")
+refreshButton:SetScript("OnClick", function()
+	dirty = true
+	refresh()
+	render()
+end)
+
+local resetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+resetButton:SetSize(92, 22)
+resetButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 448, -42)
+resetButton:SetText("重置路线")
+resetButton:SetScript("OnClick", function()
+	DB.activeKey, DB.finished = nil, nil
+	dirty = true
+	refresh()
+	render()
+	say("路线选择已重置。")
+end)
 
 SLASH_POLESTARDUNGEONROUTE1 = "/pdr"
 SlashCmdList.POLESTARDUNGEONROUTE = function(command)
