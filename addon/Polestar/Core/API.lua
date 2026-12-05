@@ -35,8 +35,7 @@ local function copy(value, seen)
 	seen[value] = true
 	local out = {}
 	for k, v in pairs(value) do
-		local ck = copy(k, seen)
-		local cv = copy(v, seen)
+		local ck, cv = copy(k, seen), copy(v, seen)
 		if ck ~= nil and cv ~= nil then out[ck] = cv end
 	end
 	seen[value] = nil
@@ -57,186 +56,105 @@ local function factionCode(faction)
 	return nil
 end
 
-local function questState(id, level, minLevel, block)
+local function hasQuestRecord(rec)
+	-- Codex.Quest also returns a name-only placeholder when a record is absent.
+	-- A decoded quest always has both prerequisite arrays, including empty ones.
+	return type(rec) == "table" and type(rec.pre) == "table" and type(rec.preAny) == "table"
+end
+
+local function questState(id, level, minLevel)
 	local C = ns.Compat
 	if C.IsQuestCompleted and C.IsQuestCompleted(id) then return "completed" end
 	if C.IsOnQuest and C.IsOnQuest(id) then
 		if C.IsQuestReadyForTurnIn and C.IsQuestReadyForTurnIn(id) then return "ready" end
 		return "active"
 	end
-	if block == "level" then return "waiting_level" end
-	if block and block ~= "done" then return "blocked_requirement" end
-	local player = ns.Lookup and ns.Lookup.PlayerInfo and ns.Lookup.PlayerInfo()
+	local player = C.GetPlayerInfo and C.GetPlayerInfo()
 	local required = minLevel or level
 	if type(required) == "number" and player and player.level < required then return "waiting_level" end
 	return "available"
 end
 
-local function factionSide(value)
-	if value == "Alliance" then return "A" end
-	if value == "Horde" then return "H" end
-	return value
-end
-
 function DungeonAPI.GetTasks(key)
-	local D, C, LK = ns.Dungeons, ns.Codex, ns.Lookup
-	if not (D and C and C.Quest and C.FollowUps and LK and LK.QuestBlock) then return nil, "unavailable" end
+	local D, C = ns.Dungeons, ns.Codex
+	if not (D and D.Load and D.Quests and D.Quest and C and C.Quest and C.FollowUps) then
+		return nil, "unavailable"
+	end
 	local ok, reason = D.Load()
 	if not ok then return nil, reason end
 	local summary = D.Get(key)
 	if not summary then return nil, "unknown" end
-	local player = LK.PlayerInfo and LK.PlayerInfo() or (ns.Compat.GetPlayerInfo and ns.Compat.GetPlayerInfo()) or {}
-	local side = player.code or factionSide(player.faction)
-	if side ~= "A" and side ~= "H" then return nil, "faction" end
+	local player = ns.Compat.GetPlayerInfo and ns.Compat.GetPlayerInfo() or {}
+	local side = factionCode(player.faction)
+	if not side then return nil, "faction" end
 
 	local tasks, byID, queue, unresolved, unresolvedSet = {}, {}, {}, {}, {}
 	local function noteUnresolved(id)
-		local token = tostring(id)
-		if not unresolvedSet[token] then
-			unresolvedSet[token] = true
-			unresolved[#unresolved + 1] = id
+		local label = tostring(id)
+		if not unresolvedSet[label] then
+			unresolvedSet[label] = true
+			unresolved[#unresolved + 1] = label
 		end
 	end
 
-	local function allowed(q, rec)
-		local block
-		if rec then block = LK.QuestBlock(rec, player) end
-		if block == "faction" or block == "race" or block == "class" then return false, block end
-
-		-- Page data predating a Codex record may still carry a class list.
-		if not rec and q then
-			local who = D.QuestFor(q)
-			if who then
-				if who.classes and #who.classes > 0 then
-					if not player.class then return nil, "class-unknown" end
-					local found = false
-					for _, value in ipairs(who.classes) do if value == player.class then found = true end end
-					if not found then return false, "class" end
-				end
-				if who.races and #who.races > 0 then
-					if not player.race then return nil, "race-unknown" end
-					local found = false
-					for _, value in ipairs(who.races) do if value == player.race then found = true end end
-					if not found then return false, "race" end
-				end
-			end
-		end
-
-		local questFaction = rec and LK.QuestSide and LK.QuestSide(rec) or (q and q.faction)
-		questFaction = factionSide(questFaction)
-		if questFaction and questFaction ~= "AH" and questFaction ~= side then return false, "faction" end
-		if rec and not player.class then
-			local who = LK.QuestFor and LK.QuestFor(rec)
-			if who and who.classes then return nil, "class-unknown" end
-		end
-		if rec and not player.race then
-			local who = LK.QuestFor and LK.QuestFor(rec)
-			if who and who.races then return nil, "race-unknown" end
-		end
-		return true, block
-	end
-
-	local function add(id, kind, source, expand, required, selectedAlternative)
+	local function add(id, kind, source, required)
 		if type(id) ~= "number" then
-			noteUnresolved(id or "invalid-quest-id")
+			noteUnresolved("invalid-quest-id")
 			return nil
 		end
 		local existing = byID[id]
 		if existing then
-			if required and existing.status ~= "superseded" then existing.required = true end
-			if selectedAlternative then existing.selectedAlternative = true end
-			local priority = { prerequisite = 1, follow_up = 2, dungeon = 3 }
-			local oldKind = existing.kind
-			if (priority[kind] or 0) > (priority[oldKind] or 0) then
-				existing.kind, existing.source = kind, source
-				if oldKind == "prerequisite" and kind ~= "prerequisite" and existing.processed and not existing.followUpsExpanded then
-					queue[#queue + 1] = id
-				end
-			end
-			if expand and not existing.expanded then
-				existing.expanded = true
+			if required and not existing.required then
+				existing.required = true
+				existing.kind = kind
+				existing.source = source
 				queue[#queue + 1] = id
 			end
 			return existing
 		end
-		local q = D.Quest(key, id)
-		local rec = C.Quest(id)
-		if not q and not rec then
-			noteUnresolved(id)
+
+		local q, rec = D.Quest(key, id), C.Quest(id)
+		local fullRecord = hasQuestRecord(rec)
+		if not q and not fullRecord then
+			if required then noteUnresolved(id) end
 			return nil
 		end
-		local isAllowed, block = allowed(q, rec)
-		if isAllowed == false then return nil, "excluded" end
-		if isAllowed == nil then
-			noteUnresolved(id)
-			block = "unresolved"
-		end
 		q = q or { id = id, title = rec.title, level = rec.level, minLevel = rec.minLevel }
-		local closedBy = q.closedBy or rec.closedBy or {}
-		local superseded = false
-		for _, closedID in ipairs(closedBy) do
-			if ns.Compat.IsOnQuest(closedID) or ns.Compat.IsQuestCompleted(closedID) then superseded = true; break end
+		local who, why = D.QuestFor(q)
+		if why == "class" or why == "race" then return nil end
+		if who and not why then
+			local classOK, raceOK = true, true
+			if who.classes and #who.classes > 0 then
+				classOK = false
+				for _, v in ipairs(who.classes) do if v == player.class then classOK = true end end
+			end
+			if who.races and #who.races > 0 then
+				raceOK = false
+				for _, v in ipairs(who.races) do if v == player.race then raceOK = true end end
+			end
+			if not classOK or not raceOK then return nil end
 		end
+		local questFaction = q.faction or (fullRecord and rec.faction)
+		if questFaction and questFaction ~= side then return nil end
+
 		local item = {
-			id = id, title = q.title or rec.title or ("Quest " .. id),
-			level = q.level or rec.level, minLevel = q.minLevel or rec.minLevel,
-			faction = q.faction or rec.faction, inside = q.inside and true or false,
-			kind = kind, source = source, required = required ~= false,
-			chain = copy(q.chain or {}), closedBy = copy(closedBy),
+			id = id, title = q.title or (fullRecord and rec.title) or ("Quest " .. id),
+			level = q.level or (fullRecord and rec.level),
+			minLevel = q.minLevel or (fullRecord and rec.minLevel),
+			faction = questFaction, inside = q.inside and true or false,
+			kind = kind, source = source, required = required and true or false,
+			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or (fullRecord and rec.closedBy) or {}),
 			start = copy(q.start), finish = copy(q.finish),
-			objectives = copy(q.objectives or rec.objectives or {}),
-			prerequisites = {}, prerequisiteGroups = {}, followUps = {},
-			block = block, selectedAlternative = false,
+			objectives = copy(q.objectives or {}),
+			prerequisites = {}, prerequisiteAny = {}, followUps = {},
+			dataResolved = fullRecord,
+			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel) or "unresolved",
 		}
-		if superseded then item.required, item.status = false, "superseded"
-		else item.status = block == "unresolved" and "unresolved" or questState(id, item.level, item.minLevel, block) end
-		if rec.direct and item.status ~= "completed" then
-			item.status = "unresolved"
-			noteUnresolved("direct-quest-state:" .. id)
-		end
 		byID[id] = item
 		tasks[#tasks + 1] = item
-		if expand then
-			item.expanded = true
-			queue[#queue + 1] = id
-		end
+		queue[#queue + 1] = id
+		if not fullRecord and required then noteUnresolved("quest-record:" .. id) end
 		return item
-	end
-
-	-- For a preAny group, mirror Polestar's own route selection: an already
-	-- completed option wins, then one currently held, then the first eligible
-	-- option, with a level-gated option retained as a last resort.
-	local function chooseAny(ids)
-		local options, chosen = {}, nil
-		for _, id in ipairs(ids or {}) do
-			local rec = C.Quest(id)
-			local q = D.Quest(key, id)
-			if rec or q then
-				local isAllowed, block = allowed(q, rec)
-				if isAllowed == nil then
-					noteUnresolved(id)
-				elseif isAllowed then
-					options[#options + 1] = { id = id, rec = rec, q = q, block = block }
-					if not chosen and ns.Compat.IsQuestCompleted(id) then chosen = id end
-				end
-			end
-		end
-		if not chosen then
-			for _, option in ipairs(options) do
-				if ns.Compat.IsOnQuest(option.id) then chosen = option.id; break end
-			end
-		end
-		if not chosen then
-			for _, option in ipairs(options) do
-				if not option.block then chosen = option.id; break end
-			end
-		end
-		if not chosen then
-			for _, option in ipairs(options) do
-				if option.block == "level" then chosen = option.id; break end
-			end
-		end
-		return options, chosen
 	end
 
 	local roots = D.Quests(key, side)
@@ -246,102 +164,88 @@ function DungeonAPI.GetTasks(key)
 			tasks = {}, unresolved = { "dungeon-page-unavailable:" .. key }, complete = false,
 		}
 	end
-	for _, q in ipairs(roots) do add(q.id, "dungeon", "journal", true, true) end
+	for _, q in ipairs(roots) do add(q.id, "dungeon", "journal", true) end
 
+	-- Process every discovered quest once as optional and again if a later
+	-- dependency proves it mandatory. This preserves the transitive graph.
+	local expandedRequired = {}
 	local cursor = 1
 	while cursor <= #queue do
-		if #tasks > 250 then
-			noteUnresolved("task-graph-limit")
-			break
-		end
 		local id = queue[cursor]
 		cursor = cursor + 1
-		local task = byID[id]
-		local q = D.Quest(key, id)
-		local rec = C.Quest(id)
-		task.processed = true
-		if not rec then
-			noteUnresolved(id)
-			task.status = "unresolved"
-		else
-			-- The journal's chain remains a dungeon-associated task chain.
-			for _, child in ipairs(q and q.chain or {}) do
-				add(child, "dungeon", "chain", true, true)
-			end
-
-			-- Codex.pre is AND: every listed quest is required.
-			local preAll = rec.pre or {}
-			if #preAll > 0 then
-				local group = { mode = "all", ids = {} }
-				for _, pre in ipairs(preAll) do
-					group.ids[#group.ids + 1] = pre
-					local prerequisite = add(pre, "prerequisite", "pre", true, true)
-					if not prerequisite then noteUnresolved("inapplicable-prerequisite:" .. id .. ":" .. pre) end
-					task.prerequisites[#task.prerequisites + 1] = pre
+		local item = byID[id]
+		if item and (expandedRequired[id] ~= true or (item.required and expandedRequired[id] ~= "required")) then
+			expandedRequired[id] = item.required and "required" or true
+			local q, rec = D.Quest(key, id), C.Quest(id)
+			if not hasQuestRecord(rec) then
+				if item.required then noteUnresolved("quest-record:" .. id) end
+				item.dataResolved = false
+				item.status = "unresolved"
+			else
+				for _, child in ipairs(q and q.chain or {}) do
+					add(child, "dungeon", "chain", item.required)
 				end
-				task.prerequisiteGroups[#task.prerequisiteGroups + 1] = group
-			end
-
-			-- Codex.preAny is OR: show the viable alternatives, but expand and
-			-- require only the chosen path. Completing any alternative satisfies it.
-			local preAny = rec.preAny or {}
-			if #preAny > 0 then
-				local options, chosen = chooseAny(preAny)
-				local group = { mode = "any", ids = {}, selected = chosen }
-				for _, option in ipairs(options) do
-					group.ids[#group.ids + 1] = option.id
-					local alternative = add(option.id, "prerequisite", "preAny", option.id == chosen, option.id == chosen, option.id == chosen)
-					if alternative then alternative.selectedAlternative = option.id == chosen end
-					task.prerequisites[#task.prerequisites + 1] = option.id
+				for _, pre in ipairs(rec.pre or {}) do
+					local dependency = add(pre, "prerequisite", "pre", item.required)
+					if dependency then
+						local found = false
+						for _, prev in ipairs(item.prerequisites) do if prev == pre then found = true end end
+						if not found then item.prerequisites[#item.prerequisites + 1] = pre end
+					elseif item.required then
+						noteUnresolved(pre)
+					end
 				end
-				if #options == 0 then
-					group.unresolved = true
-					noteUnresolved("preAny:" .. id)
-				elseif not chosen then
-					group.blocked = true
-					noteUnresolved("preAny:" .. id)
+				local anyGroup = {}
+				for _, pre in ipairs(rec.preAny or {}) do
+					local dependency = add(pre, "prerequisite_option", "preAny", false)
+					if dependency then anyGroup[#anyGroup + 1] = pre
+					else noteUnresolved(pre) end
 				end
-				task.prerequisiteGroups[#task.prerequisiteGroups + 1] = group
-			end
-
-			if task.kind ~= "prerequisite" and not task.followUpsExpanded then
-				task.followUpsExpanded = true
+				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
 				for _, follow in ipairs(C.FollowUps(id) or {}) do
-					add(follow.id, "follow_up", "codex", true, true)
-					task.followUps[#task.followUps + 1] = follow.id
+					local child = add(follow.id, "follow_up", "codex", item.required)
+					if child then
+						local found = false
+						for _, prev in ipairs(item.followUps) do if prev == follow.id then found = true end end
+						if not found then item.followUps[#item.followUps + 1] = follow.id end
+					end
 				end
 			end
 		end
 	end
 
-	local allComplete = #unresolved == 0
+	local allComplete = true
 	for _, task in ipairs(tasks) do
-		if task.required and task.status ~= "completed" then allComplete = false end
-		for _, group in ipairs(task.prerequisiteGroups) do
-			local satisfied = false
-			if group.mode == "all" then
-				satisfied = true
-				for _, dep in ipairs(group.ids) do
-					local prerequisite = byID[dep]
-					if not prerequisite or (prerequisite.status ~= "completed" and prerequisite.status ~= "superseded") then satisfied = false; break end
+		if task.required then
+			if task.status ~= "completed" or not task.dataResolved then allComplete = false end
+			for _, dep in ipairs(task.prerequisites) do
+				local prerequisite = byID[dep]
+				if not prerequisite or prerequisite.status ~= "completed" or not prerequisite.dataResolved then
+					allComplete = false
+					if task.status ~= "completed" and task.status ~= "active" and task.status ~= "ready" then
+						task.status = prerequisite and "blocked_prerequisite" or "unresolved"
+					end
 				end
-			else
-				for _, dep in ipairs(group.ids) do
+			end
+			for _, group in ipairs(task.prerequisiteAny) do
+				local satisfied = false
+				for _, dep in ipairs(group) do
 					local prerequisite = byID[dep]
-					if ns.Compat.IsQuestCompleted(dep) or (prerequisite and (prerequisite.status == "completed" or prerequisite.status == "superseded")) then
+					if prerequisite and prerequisite.status == "completed" and prerequisite.dataResolved then
 						satisfied = true
 						break
 					end
 				end
-			end
-			group.satisfied = satisfied
-			if not satisfied then
-				allComplete = false
-				if task.status == "available" then task.status = "blocked_prerequisite" end
+				if not satisfied then
+					allComplete = false
+					if task.status ~= "completed" and task.status ~= "active" and task.status ~= "ready" then
+						task.status = "blocked_prerequisite"
+					end
+				end
 			end
 		end
 	end
-
+	if #tasks == 0 and (summary.quests[side] or 0) > 0 then allComplete = false end
 	table.sort(tasks, function(a, b)
 		local la, lb = a.level or 999, b.level or 999
 		if la ~= lb then return la < lb end
