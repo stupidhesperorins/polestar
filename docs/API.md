@@ -190,23 +190,47 @@ what changed.
 `Polestar.API.Dungeons.List()` loads the dungeon journal pack and returns
 a detached copy of the dungeon summaries, or `nil, reason` when the
 journal is unavailable. `GetTasks(key)` returns a detached snapshot:
-`{ dungeon, faction, level, tasks, unresolved, complete }`. Tasks
-identify their origin with `kind` (`dungeon`, `prerequisite`,
-`prerequisite_option`, or `follow_up`) and include quest IDs, titles,
-level requirements, pickup/turn-in locations when present, objectives and
-localized `objectiveText` where the journal has it, prerequisite IDs,
-alternative prerequisite groups in
-`prerequisiteAny`, follow-up IDs, and a `status`
-(`completed`, `active`, `ready`, `available`, `waiting_level`,
-`superseded`, or a blocked/unresolved status). The `required` field
-distinguishes tasks that must be finished from optional choices. Entries in
-one `prerequisiteAny` group are alternatives: completing any one satisfies
-that prerequisite group; they are not an AND list.
-The snapshot is read-only from the caller's perspective. Missing journal or
-required Codex quest records are reported in `unresolved` and prevent
-`complete` from being true. An unresolved optional alternative does not
-block completion when another member of its `prerequisiteAny` group is
-confirmed complete; a group with no confirmed completed alternative remains
-blocking. A quest whose `closedBy` alternative has been accepted or completed
-is marked `superseded` and is treated as resolved. These calls are additive
-and do not change API version 1.
+`{ dungeon, faction, level, tasks, unresolved, complete }`.
+
+Tasks identify their origin with `kind`:
+- `dungeon`: a quest listed on the dungeon journal page
+- `prerequisite`: a mandatory all-of outdoor or dungeon prerequisite
+- `prerequisite_option`: one optional member of an any-of prerequisite group
+- `chain_candidate`: an extra entry from the journal's capped chain list; it is
+  displayed for context but is not mandatory unless Codex prerequisite data
+  independently marks it as required
+- `quest_parent`: a quest that must be in the quest log before its child can
+  be accepted
+- `follow_up`: a quest whose Codex prerequisite data names a tracked quest
+
+Each task includes its quest ID, title, level requirements, pickup/turn-in
+locations when known, objectives and localized `objectiveText` when
+available, dependency IDs, `required`, `dataResolved`, and `status`.
+The `status` can be `completed`, `active`, `ready`, `available`,
+`waiting_level`, `blocked_prerequisite`, `blocked_parent`,
+`missed_parent`, `unresolved`, or `superseded`.
+
+The journal's `chain` array is a capped list of ancestors that can include
+mandatory prerequisites, any-of alternatives, and breadcrumbs. It is not
+itself an all-required list. The API therefore treats its entries as
+`chain_candidate` rows and relies on complete Codex records to identify
+blocking relationships:
+
+- Every ID in `prerequisites` must be completed.
+- Each group in `prerequisiteAny` is an OR group: one member must be
+  completed. Alternatives are not an AND list.
+- Each ID in `parents` must be in the quest log (`active` or `ready`)
+  before the child is taken. Once the child is already active, ready, or
+  completed, the parent no longer needs to remain in the log.
+- A `closedBy` alternative that was accepted or completed marks the original
+  task `superseded`; a superseded task is resolved, but does not by itself
+  satisfy an unrelated any-of prerequisite group.
+
+Class-only and wrong-faction quests are excluded from the displayed tasks.
+If a required relationship points only to an excluded or missing quest, or
+the journal/Codex page is incomplete, the relationship is reported in
+`unresolved` and `complete` remains false. Missing optional alternatives
+do not block a group when another listed member is confirmed completed.
+
+The snapshot is read-only from the caller's perspective. These calls are
+additive and do not change API version 1.
