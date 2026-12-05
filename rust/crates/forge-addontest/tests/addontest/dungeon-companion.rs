@@ -24,6 +24,7 @@ D.Quest = function(_, id)
 	if id == 101 then return { id = id, title = "Follow-up", faction = "A", chain = {}, objectives = {} } end
 end
 D.QuestFor = function() return nil end
+D.ObjectiveText = function(q) return q.id == 100 and "Defeat the dungeon boss" or nil end
 C.Quest = function(id)
 	if id == 100 then return { id = id, title = "Dungeon quest", pre = { 200 }, preAny = {} } end
 	if id == 101 then return { id = id, title = "Follow-up", pre = {}, preAny = {} } end
@@ -41,6 +42,7 @@ for _, task in ipairs(result.tasks) do found[task.id] = task end
 assert(found[100] and found[101] and found[200], "journal, chain and outdoor prerequisite must all be tracked")
 assert(found[200].kind == "prerequisite" and found[200].required == true)
 assert(found[101].kind == "dungeon" and found[101].required == true)
+assert(found[100].objectiveText == "Defeat the dungeon boss")
 assert(result.complete == false, "one completed task cannot finish the dungeon")
 found[100].title = "caller mutation"
 assert(D.Quest("test", 100).title == "Dungeon quest", "public snapshot must be detached")
