@@ -97,8 +97,11 @@ local function dungeonTrack(player)
     local tasks = {}
     for _, t in ipairs(plan.take or {}) do
      local q = t.quest
-     if q and questState(q.id) ~= "done" then
-      tasks[#tasks + 1] = { quest = q.id, title = q.title, state = questState(q.id), dungeon = d.key, giver = t.giver }
+     if q then
+      local state = questState(q.id)
+      if state ~= "done" then
+       tasks[#tasks + 1] = { quest = q.id, title = q.title, state = state, dungeon = d.key, giver = t.giver }
+      end
      end
     end
     for _, q in ipairs(plan.carried or {}) do
@@ -130,7 +133,7 @@ local function dungeonTrack(player)
   local ad, bd = a.distance or math.huge, b.distance or math.huge
   if ad ~= bd then return ad < bd end
   return a.key < b.key
- end, "Open both the class and dungeon progression guides")
+ end)
  local best = track.choices[1]
  if best then
   track.status, track.title = "ready", best.title
