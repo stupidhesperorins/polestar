@@ -158,7 +158,7 @@ function DungeonAPI.GetTasks(key)
 			return nil
 		end
 		local isAllowed, block = allowed(q, rec)
-		if isAllowed == false then return nil end
+		if isAllowed == false then return nil, "excluded" end
 		if isAllowed == nil then
 			noteUnresolved(id)
 			block = "unresolved"
@@ -262,7 +262,8 @@ function DungeonAPI.GetTasks(key)
 				local group = { mode = "all", ids = {} }
 				for _, pre in ipairs(preAll) do
 					group.ids[#group.ids + 1] = pre
-					add(pre, "prerequisite", "pre", true, true)
+					local prerequisite = add(pre, "prerequisite", "pre", true, true)
+					if not prerequisite then noteUnresolved("inapplicable-prerequisite:" .. id .. ":" .. pre) end
 					task.prerequisites[#task.prerequisites + 1] = pre
 				end
 				task.prerequisiteGroups[#task.prerequisiteGroups + 1] = group
@@ -306,12 +307,12 @@ function DungeonAPI.GetTasks(key)
 				satisfied = true
 				for _, dep in ipairs(group.ids) do
 					local prerequisite = byID[dep]
-					if not prerequisite or prerequisite.status ~= "completed" then satisfied = false; break end
+					if not prerequisite or (prerequisite.status ~= "completed" and prerequisite.status ~= "superseded") then satisfied = false; break end
 				end
 			else
 				for _, dep in ipairs(group.ids) do
 					local prerequisite = byID[dep]
-					if ns.Compat.IsQuestCompleted(dep) or (prerequisite and prerequisite.status == "completed") then
+					if ns.Compat.IsQuestCompleted(dep) or (prerequisite and (prerequisite.status == "completed" or prerequisite.status == "superseded")) then
 						satisfied = true
 						break
 					end
