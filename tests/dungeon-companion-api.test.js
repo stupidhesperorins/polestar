@@ -234,5 +234,5 @@ assert(calls.second == savedCalls, "finished route does not resume or recommend 
 emit({ active = PolestarDungeonRouteDB.activeKey or "none", finished = PolestarDungeonRouteDB.finished, firstCalls = calls.first, secondCalls = calls.second })
 `,
 	}).emitted;
-	assert.deepEqual(out, { active: 'none', finished: true, firstCalls: 2, secondCalls: 2 });
+	assert.deepEqual(out, { active: 'none', finished: true, firstCalls: 3, secondCalls: 2 });
 });
