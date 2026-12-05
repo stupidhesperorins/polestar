@@ -162,3 +162,29 @@ emit({ taskCount = #result.tasks, complete = result.complete })
 `);
 	assert.deepEqual(out, { taskCount: 0, complete: true });
 });
+
+
+test('accepted dungeon quests remain tracked after the character level changes', () => {
+	const out = runFixture(`
+local D, C = Polestar.Dungeons, Polestar.Codex
+D.Load = function() return true end
+D.List = function() return {} end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 800, title = "Accepted Quest", faction = "A", level = 40, minLevel = 35, chain = {} } } end
+D.Quest = function(_, id)
+	if id == 800 then return { id = id, title = "Accepted Quest", faction = "A", level = 40, minLevel = 35, chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id) return { id = id, title = "Accepted Quest", level = 40, minLevel = 35, pre = {}, preAny = {} } end
+C.FollowUps = function() return {} end
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 20, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function() return false end
+Polestar.Compat.IsOnQuest = function(id) return id == 800 end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(result.tasks[1].status == "active", "accepted quest remains active regardless of current level")
+assert(result.complete == false)
+emit({ status = result.tasks[1].status, complete = result.complete })
+`);
+	assert.deepEqual(out, { status: 'active', complete: false });
+});
