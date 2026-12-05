@@ -170,9 +170,10 @@ function DungeonAPI.GetTasks(key)
 		if (type(taskObjectives) ~= "table" or #taskObjectives == 0) and fullRecord then
 			taskObjectives = rec.objectives
 		end
-		local taskStart, taskFinish = q.start, q.finish
-		if (type(taskStart) ~= "table" or next(taskStart) == nil) and fullRecord then taskStart = rec.start or taskStart end
-		if (type(taskFinish) ~= "table" or next(taskFinish) == nil) and fullRecord then taskFinish = rec["end"] or taskFinish end
+		local journalQuest = D.Quest(key, id)
+		local taskStart, taskFinish = journalQuest and q.start or nil, journalQuest and q.finish or nil
+		local startIDs = fullRecord and rec.start or nil
+		local finishIDs = fullRecord and rec["end"] or nil
 		local objectiveQuest = q
 		if fullRecord and (type(q.objectives) ~= "table" or #q.objectives == 0)
 			and type(rec.objectives) == "table" and #rec.objectives > 0 then
@@ -204,6 +205,8 @@ function DungeonAPI.GetTasks(key)
 			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or (fullRecord and rec.closedBy) or {}),
 			start = copy(taskStart),
 			finish = copy(taskFinish),
+			startIDs = copy(startIDs),
+			finishIDs = copy(finishIDs),
 			objectives = copy(taskObjectives or {}),
 			objectiveText = objectiveText,
 			prerequisites = {}, prerequisiteAny = {}, parents = {}, followUps = {},
