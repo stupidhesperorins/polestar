@@ -6,307 +6,252 @@ PolestarDungeonRouteDB = PolestarDungeonRouteDB or {}
 local DB = PolestarDungeonRouteDB
 local events = CreateFrame("Frame")
 local snapshot, dungeons, message
-local dirty = true
-local side
-
-local function say(text)
-	if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-		DEFAULT_CHAT_FRAME:AddMessage("|cff70c0ffPolestar Dungeon Route:|r " .. tostring(text))
-	end
+local dirty, side = true, nil
+local UI = Polestar and Polestar.UI
+local GF = UI and UI.GuideFrame
+if not (GF and GF.Bind and GF.frame == nil) then
+	-- The guide frame is built at PLAYER_LOGIN; the public Bind hook attaches
+	-- this extension to its live parts without creating another window.
 end
 
 local function playerSide()
 	local faction = UnitFactionGroup and UnitFactionGroup("player")
 	return faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
 end
-
-local function hasTasks(dungeon)
-	return side and dungeon and dungeon.quests and (dungeon.quests[side] or 0) > 0
+local function hasTasks(d)
+	return side and d and d.quests and (d.quests[side] or 0) > 0
 end
-
+local function nextDungeon(key)
+	local passed = false
+	for _, d in ipairs(dungeons or {}) do
+		if passed and hasTasks(d) then return d end
+		if d.key == key then passed = true end
+	end
+end
 local function chooseInitial()
 	if DB.finished then return nil end
 	if DB.activeKey then
-		for _, dungeon in ipairs(dungeons or {}) do
-			if dungeon.key == DB.activeKey and hasTasks(dungeon) then return DB.activeKey end
+		for _, d in ipairs(dungeons or {}) do
+			if d.key == DB.activeKey and hasTasks(d) then return DB.activeKey end
 		end
 		DB.activeKey = nil
 	end
-	if not dungeons then return nil end
 	local level = UnitLevel and UnitLevel("player") or 1
 	local best, bestLevel
-	for _, dungeon in ipairs(dungeons) do
-		local minLevel = dungeon.floor or dungeon.minLevel or 1
-		if hasTasks(dungeon) and minLevel <= level and (not bestLevel or minLevel >= bestLevel) then
-			best, bestLevel = dungeon, minLevel
-		end
+	for _, d in ipairs(dungeons or {}) do
+		local lv = d.floor or d.minLevel or 1
+		if hasTasks(d) and lv <= level and (not bestLevel or lv >= bestLevel) then best, bestLevel = d, lv end
 	end
-	-- Start at the highest dungeon level the character has reached, rather
-	-- than sending a high-level character back to the first low-level instance.
-	if best then
-		DB.activeKey = best.key
-		return DB.activeKey
-	end
-	for _, dungeon in ipairs(dungeons) do
-		if hasTasks(dungeon) then
-			DB.activeKey = dungeon.key
-			return DB.activeKey
-		end
-	end
+	if best then DB.activeKey = best.key; return best.key end
+	for _, d in ipairs(dungeons or {}) do if hasTasks(d) then DB.activeKey = d.key; return d.key end end
 end
-
-local function nextDungeon(key)
-	local passed = false
-	for _, dungeon in ipairs(dungeons or {}) do
-		if passed and hasTasks(dungeon) then return dungeon end
-		if dungeon.key == key then passed = true end
-	end
-end
-
 local function refresh()
 	dirty = false
 	side = playerSide()
-	if not side then
-		snapshot, message = nil, "角色阵营尚未读取。"
-		return
-	end
-	if DB.faction and DB.faction ~= side then
-		DB.activeKey, DB.finished = nil, nil
-	end
+	if not side then snapshot, message = nil, "角色阵营尚未读取。"; return end
+	if DB.faction and DB.faction ~= side then DB.activeKey, DB.finished = nil, nil end
 	DB.faction = side
-	local list, reason = API.Dungeons.List()
-	if not list then
-		snapshot, dungeons = nil, nil
-		message = "副本数据暂不可用：" .. tostring(reason)
-		return
-	end
+	local list, why = API.Dungeons.List()
+	if not list then snapshot, dungeons, message = nil, nil, "副本数据暂不可用：" .. tostring(why); return end
 	dungeons = list
 	local key = chooseInitial()
 	if not key then
 		snapshot = nil
-		message = DB.finished and "当前路线中的全部副本关联任务均已完成。路线已结束，不再推荐其他任务。"
-			or "当前阵营没有可追踪的副本任务，或副本数据尚未加载。"
+		message = DB.finished and "所有适用副本的关联任务均已完成。路线已结束。"
+			or "当前阵营没有可追踪的副本任务。"
 		return
 	end
-	local result, why = API.Dungeons.GetTasks(key)
-	if not result then
-		snapshot = nil
-		message = "无法读取当前副本任务：" .. tostring(why)
-		return
-	end
+	local result, err = API.Dungeons.GetTasks(key)
+	if not result then snapshot, message = nil, "无法读取副本任务：" .. tostring(err); return end
 	snapshot, message = result, nil
-	local completedNames = {}
+	local finished = {}
 	while result and result.complete do
-		completedNames[#completedNames + 1] = result.dungeon.name
+		finished[#finished + 1] = result.dungeon.name
 		local following = nextDungeon(key)
 		if not following then
 			DB.activeKey, DB.finished = nil, true
-			message = "当前路线中的全部副本关联任务均已完成。路线已结束，不再推荐其他任务。"
-			say(message)
+			message = "所有适用副本的关联任务均已完成。路线已结束，不再推荐其他任务。"
 			return
 		end
-		local nextSnapshot, nextWhy = API.Dungeons.GetTasks(following.key)
-		if not nextSnapshot then
-			message = "已完成当前副本，但下一个副本数据暂不可用：" .. tostring(nextWhy)
-			return
-		end
-		DB.activeKey = following.key
-		key, result, snapshot = following.key, nextSnapshot, nextSnapshot
+		local nextResult, nextErr = API.Dungeons.GetTasks(following.key)
+		if not nextResult then message = "当前副本已完成，下一个副本数据暂不可用：" .. tostring(nextErr); return end
+		key, result, snapshot, DB.activeKey = following.key, nextResult, nextResult, following.key
 	end
-	if #completedNames > 0 then
-		say("已完成 " .. table.concat(completedNames, "、") .. " 的全部关联任务，现追踪 " .. snapshot.dungeon.name .. "。")
+	if #finished > 0 and DEFAULT_CHAT_FRAME then
+		DEFAULT_CHAT_FRAME:AddMessage("|cff70c0ffPolestar：|r 已完成 " .. table.concat(finished, "、") .. "，现推荐 " .. snapshot.dungeon.name .. "。")
 	end
 end
 
 local statusText = {
-	completed = "已完成",
-	active = "已接取",
-	ready = "可交付",
-	available = "可接取",
-	waiting_level = "等级不足，等待等级",
-	blocked_prerequisite = "等待必需前置任务",
-	blocked_parent = "先接取父任务并保留在任务日志",
-	missed_parent = "父任务已交付，子任务可能已错过",
-	blocked_requirement = "条件未满足",
-	unresolved = "数据待确认",
-	superseded = "已被互斥任务关闭",
+	completed="已完成", active="已接取", ready="可交付", available="可接取",
+	waiting_level="等级不足，等待等级", blocked_prerequisite="等待必需前置任务",
+	blocked_parent="先接取父任务并保留在任务日志", missed_parent="父任务已交付，子任务可能已错过",
+	blocked_requirement="条件未满足", unresolved="数据待确认", superseded="已被互斥任务关闭",
 }
-
-local panel = CreateFrame("Frame", "PolestarDungeonRoutePanel", UIParent)
-panel:SetSize(560, 570)
-panel:SetPoint("CENTER")
-panel:SetFrameStrata("DIALOG")
-panel:SetMovable(true)
-panel:EnableMouse(true)
-panel:RegisterForDrag("LeftButton")
-panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
-panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-panel:Hide()
-
-local background = panel:CreateTexture(nil, "BACKGROUND")
-background:SetAllPoints()
-background:SetColorTexture(0.025, 0.035, 0.055, 0.96)
-
-local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-title:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -16)
-title:SetText("Polestar · 副本任务路线")
-
-local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
-close:SetScript("OnClick", function() panel:Hide() end)
-
-local summaryText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-summaryText:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -48)
-summaryText:SetWidth(340)
-summaryText:SetJustifyH("LEFT")
-
-local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -82)
-scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -34, 18)
-
-local content = CreateFrame("Frame", nil, scroll)
-content:SetSize(500, 1)
-scroll:SetScrollChild(content)
-
-content.rows = content.rows or {}
-local rowCount = 0
-local function clearRows()
-	rowCount = 0
-	for _, row in ipairs(content.rows or {}) do row:Hide(); row:SetText("") end
+local function taskLabel(t)
+	local prefix = ""
+	if t.kind == "prerequisite" or t.kind == "prerequisite_option" then
+		local place = t.inside == true and "副本内前置" or t.inside == false and "野外前置" or "前置·位置未确认"
+		if t.required == false then place = place .. "·可选分支" end
+		prefix = "[" .. place .. "] "
+	elseif t.kind == "chain_candidate" then prefix = "[任务链候选·非必做] "
+	elseif t.kind == "quest_parent" then prefix = t.required == false and "[父任务候选] " or "[父任务·先接取并保留] "
+	elseif t.kind == "follow_up" then prefix = t.required == false and "[后续候选] " or "[后续任务] " end
+	local s = prefix .. (t.title or ("任务 " .. tostring(t.id))) .. "  ·  " .. (statusText[t.status] or tostring(t.status or "未知"))
+	if t.minLevel then s = s .. " · 最低等级 " .. t.minLevel elseif t.level then s = s .. " · 任务等级 " .. t.level end
+	if t.start and t.start.name then s = s .. "\n接取：" .. t.start.name end
+	if t.finish and t.finish.name then s = s .. "\n交付：" .. t.finish.name end
+	if t.objectiveText and t.objectiveText ~= "" then s = s .. "\n目标：" .. t.objectiveText end
+	return s
 end
 
-local function addRow(text, y)
-	rowCount = rowCount + 1
-	local row = content.rows[rowCount]
-	if not row then
-		row = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-		row:SetWidth(490)
-		row:SetJustifyH("LEFT")
-		row:SetWordWrap(true)
-		content.rows[rowCount] = row
-	end
-	row:ClearAllPoints()
-	row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
-	row:SetText(text)
-	row:Show()
-	return row
-end
-
-local function render()
-	if not panel:IsShown() then return end
-	if dirty then refresh() end
-	clearRows()
-	if message then
-		summaryText:SetText(message)
-		content:SetHeight(1)
-		scroll:SetVerticalScroll(0)
-		return
-	end
-	if not snapshot then
-		summaryText:SetText("没有可显示的副本任务。")
-		content:SetHeight(1)
-		scroll:SetVerticalScroll(0)
-		return
+local panel, dropdown, scroll, content, summary, rows = nil, nil, nil, nil, nil, {}
+local active = false
+local function createPanel(parts)
+	local F, nav, body, foot = parts.F, parts.nav, parts.body, parts.foot
+	if not (F and nav and body) then return end
+	local W = Polestar.Widgets
+	local button = W and W.Button and W.Button(nav, "副本", function()
+		active = not active
+		if active then dirty = true; refresh() end
+		if GF.Render then GF.Render() end
+		if GF.Layout then GF.Layout() end
+	end, {width=48,height=22})
+	if button then
+		button:SetPoint("LEFT", nav.Steps, "RIGHT", 5, 0)
+		button:SetFrameLevel(nav:GetFrameLevel()+5)
+		nav.psButtons = nav.psButtons or {}
+		nav.psButtons[#nav.psButtons+1] = button
+		button:SetScript("OnEnter", function(self)
+			if W.Tooltip then W.Tooltip(self, "ANCHOR_BOTTOM", "任务路线", {"切换原有指南与仅副本任务路线"}) end
+		end)
+		button:SetScript("OnLeave", function() if W.HideTooltip then W.HideTooltip(button) end end)
 	end
 
-	local count, requiredDone, requiredTotal = 0, 0, 0
-	for _, task in ipairs(snapshot.tasks or {}) do
-		count = count + 1
-		if task.required ~= false then
-			requiredTotal = requiredTotal + 1
-			if task.status == "completed" or task.status == "superseded"
-				or (task.kind == "quest_parent" and (task.status == "active" or task.status == "ready")) then
-				requiredDone = requiredDone + 1
+	panel = CreateFrame("Frame", nil, F)
+	panel:SetFrameLevel(F:GetFrameLevel()+8)
+	panel:Hide()
+	if W and W.Fill then W.Fill(panel, "panel", "BACKGROUND", -2)
+	else
+		local bg = panel:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.025,0.035,0.055,0.97)
+	end
+	local heading = panel:CreateFontString(nil,"OVERLAY","GameFontNormal")
+	heading:SetPoint("TOPLEFT",panel,"TOPLEFT",14,-12)
+	heading:SetText("仅副本任务路线")
+	summary = panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+	summary:SetPoint("TOPLEFT",heading,"BOTTOMLEFT",0,-8)
+	summary:SetPoint("RIGHT",panel,"RIGHT",-12,0)
+	summary:SetJustifyH("LEFT")
+	summary:SetWordWrap(true)
+
+	dropdown = CreateFrame("Frame", "PolestarDungeonRouteSelect", panel, "UIDropDownMenuTemplate")
+	dropdown:SetPoint("TOPLEFT",panel,"TOPLEFT",0,-52)
+	UIDropDownMenu_SetWidth(dropdown, 210)
+	UIDropDownMenu_SetText(dropdown,"选择副本")
+	UIDropDownMenu_Initialize(dropdown,function(self,level)
+		if not dungeons then refresh() end
+		for _,d in ipairs(dungeons or {}) do
+			if hasTasks(d) then
+				local info = UIDropDownMenu_CreateInfo()
+				info.text = d.name
+				info.checked = snapshot and snapshot.dungeon.key == d.key
+				info.func = function()
+					DB.activeKey, DB.finished, dirty = d.key, nil, true
+					refresh()
+					UIDropDownMenu_SetText(dropdown,d.name)
+					if GF.Layout then GF.Layout() end
+					if panel:IsShown() then
+						-- Rendering is deferred until the next frame-safe event.
+						if panel.psRender then panel.psRender() end
+					end
+				end
+				UIDropDownMenu_AddButton(info,level)
 			end
 		end
-	end
-	summaryText:SetText(string.format("%s   等级 %s   进度 %d/%d（任务条目 %d）",
-		snapshot.dungeon.name or "副本", tostring(snapshot.level or "?"),
-		requiredDone, requiredTotal, count))
+	end)
 
-	local y = -4
-	for _, task in ipairs(snapshot.tasks or {}) do
-		local prefix = ""
-		if task.kind == "prerequisite" or task.kind == "prerequisite_option" then
-			local place = task.inside == true and "副本内前置"
-				or task.inside == false and "野外前置"
-				or "前置·位置未确认"
-			if task.required == false then place = place .. "·可选分支" end
-			prefix = task.source == "preAny" and ("[" .. place .. "·任选其一] ") or ("[" .. place .. "] ")
-		elseif task.kind == "chain_candidate" then
-			prefix = "[任务链候选·非必做] "
-		elseif task.kind == "quest_parent" then
-			prefix = task.required == false and "[父任务候选] " or "[父任务·先接取并保留] "
-		elseif task.kind == "follow_up" then
-			prefix = task.required == false and "[后续候选] " or "[后续任务] "
+	local refreshBtn = CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+	refreshBtn:SetSize(58,22); refreshBtn:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-12,-58); refreshBtn:SetText("刷新")
+	local resetBtn = CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+	resetBtn:SetSize(76,22); resetBtn:SetPoint("RIGHT",refreshBtn,"LEFT",-5,0); resetBtn:SetText("重置")
+	refreshBtn:SetScript("OnClick",function() dirty=true; refresh(); if panel.psRender then panel.psRender() end end)
+	resetBtn:SetScript("OnClick",function()
+		DB.activeKey,DB.finished=nil,nil; dirty=true; refresh()
+		if panel.psRender then panel.psRender() end
+	end)
+
+	scroll = CreateFrame("ScrollFrame",nil,panel,"UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT",panel,"TOPLEFT",12,-91)
+	scroll:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-30,10)
+	content = CreateFrame("Frame",nil,scroll)
+	content:SetSize(420,1)
+	scroll:SetScrollChild(content)
+
+	local function render()
+		if not panel or not panel:IsShown() then return end
+		if dirty then refresh() end
+		for _,r in ipairs(rows) do r:Hide() end
+		if message then summary:SetText(message); content:SetHeight(1); return end
+		if not snapshot then summary:SetText("没有可显示的副本任务。"); content:SetHeight(1); return end
+		local total,done,count=0,0,0
+		for _,t in ipairs(snapshot.tasks or {}) do
+			count=count+1
+			if t.required~=false then
+				total=total+1
+				if t.status=="completed" or t.status=="superseded" or (t.kind=="quest_parent" and (t.status=="active" or t.status=="ready")) then done=done+1 end
+			end
 		end
-		local state = statusText[task.status] or tostring(task.status or "未知")
-		local level = task.minLevel and (" · 最低等级 " .. task.minLevel)
-			or task.level and (" · 任务等级 " .. task.level) or ""
-		local label = prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. level .. "  (#" .. task.id .. ")"
-		if task.start and task.start.name then label = label .. "\n接取：" .. task.start.name end
-		if task.finish and task.finish.name then label = label .. "\n交付：" .. task.finish.name end
-		if type(task.objectiveText) == "string" and task.objectiveText ~= "" then
-			label = label .. "\n目标：" .. task.objectiveText
+		summary:SetText(string.format("%s  ·  %s阵营  ·  等级 %s  ·  必需任务 %d/%d（共 %d 项）",
+			snapshot.dungeon.name or "副本",side=="A" and "联盟" or "部落",tostring(snapshot.level or "?"),done,total,count))
+		UIDropDownMenu_SetText(dropdown,snapshot.dungeon.name or "选择副本")
+		local y=-2
+		for i,t in ipairs(snapshot.tasks or {}) do
+			local r=rows[i]
+			if not r then
+				r=content:CreateFontString(nil,"ARTWORK","GameFontHighlightSmall")
+				r:SetWidth(450); r:SetJustifyH("LEFT"); r:SetWordWrap(true); rows[i]=r
+			end
+			r:ClearAllPoints(); r:SetPoint("TOPLEFT",content,"TOPLEFT",5,y); r:SetText(taskLabel(t)); r:Show()
+			y=y-math.max(24,(r:GetStringHeight() or 18)+7)
 		end
-		local row = addRow(label, y)
-		y = y - math.max(23, (row:GetStringHeight() or 19) + 4)
+		if #(snapshot.unresolved or {})>0 then
+			local i=#snapshot.tasks+1; local r=rows[i]
+			if not r then r=content:CreateFontString(nil,"ARTWORK","GameFontHighlightSmall"); r:SetWidth(450); r:SetJustifyH("LEFT"); r:SetWordWrap(true); rows[i]=r end
+			r:ClearAllPoints(); r:SetPoint("TOPLEFT",content,"TOPLEFT",5,y-8)
+			r:SetText("待确认数据："..table.concat(snapshot.unresolved,", ").."（必需任务未解析会阻止路线推进）"); r:Show()
+			y=y-math.max(40,(r:GetStringHeight() or 30)+12)
+		end
+		content:SetHeight(math.max(1,-y))
+		scroll:SetVerticalScroll(0)
 	end
-	if #(snapshot.unresolved or {}) > 0 then
-		y = y - 10
-		local row = addRow("数据未解析： " .. table.concat(snapshot.unresolved, ", ")
-			.. "（必需任务未解析会阻止完成；任选前置有其他已完成选项时不阻止）", y)
-		y = y - math.max(40, (row:GetStringHeight() or 30) + 10)
+	panel.psRender=render
+	GF.DungeonRoute = {
+		Active=function() return active end,
+		Refresh=function() dirty=true; refresh(); render() end,
+	}
+	local oldLayout=GF.Layout
+	if oldLayout then
+		GF.Layout=function(...)
+			oldLayout(...)
+			if active and panel then
+				F:SetHeight(math.max(F:GetHeight(),520))
+				panel:ClearAllPoints()
+				panel:SetPoint("TOPLEFT",nav,"BOTTOMLEFT",0,-2)
+				if foot and foot:IsShown() then panel:SetPoint("BOTTOMLEFT",foot,"TOPLEFT",0,0)
+				else panel:SetPoint("BOTTOMLEFT",F,"BOTTOMLEFT",0,8) end
+				panel:SetPoint("RIGHT",F,"RIGHT",0,0)
+				panel:Show()
+				render()
+			elseif panel then panel:Hide() end
+		end
 	end
-	content:SetHeight(math.max(1, -y))
-	scroll:SetVerticalScroll(0)
 end
 
-local refreshButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-refreshButton:SetSize(72, 22)
-refreshButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 370, -42)
-refreshButton:SetText("刷新")
-refreshButton:SetScript("OnClick", function()
-	dirty = true
-	refresh()
-	render()
-end)
-
-local resetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-resetButton:SetSize(92, 22)
-resetButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 448, -42)
-resetButton:SetText("重置路线")
-resetButton:SetScript("OnClick", function()
-	DB.activeKey, DB.finished = nil, nil
-	dirty = true
-	refresh()
-	render()
-	say("路线选择已重置。")
-end)
-
-SLASH_POLESTARDUNGEONROUTE1 = "/pdr"
-SlashCmdList.POLESTARDUNGEONROUTE = function(command)
-	command = (command or ""):lower()
-	if command == "reset" then
-		DB.activeKey, DB.finished = nil, nil
-		dirty = true
-		refresh()
-		panel:Show()
-		render()
-		say("路线选择已重置。")
-	elseif command == "refresh" then
-		dirty = true
-		refresh()
-		if panel:IsShown() then render() end
-	elseif command == "hide" then
-		panel:Hide()
-	elseif panel:IsShown() then
-		panel:Hide()
-	else
-		dirty = true
-		panel:Show()
-		render()
-	end
+if GF and GF.Bind then
+	GF.Bind(function(parts)
+		if not parts.F then return end
+		createPanel(parts)
+	end)
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
@@ -317,14 +262,7 @@ events:RegisterEvent("QUEST_TURNED_IN")
 events:RegisterEvent("QUEST_LOG_UPDATE")
 events:RegisterEvent("PLAYER_LEVEL_UP")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:SetScript("OnEvent", function(self, event)
-	dirty = true
-	if event == "PLAYER_LOGIN" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
-		or event == "QUEST_TURNED_IN" or event == "QUEST_LOG_UPDATE" or event == "PLAYER_LEVEL_UP"
-		or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
-		refresh()
-		if panel:IsShown() then render() end
-	end
+events:SetScript("OnEvent",function()
+	dirty=true
+	if active then refresh(); if panel and panel.psRender then panel.psRender() end end
 end)
-
-say("已加载。输入 /pdr 打开副本任务面板，/pdr refresh 刷新，/pdr reset 重置路线。")
