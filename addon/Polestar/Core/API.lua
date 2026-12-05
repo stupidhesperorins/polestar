@@ -130,6 +130,13 @@ function DungeonAPI.GetTasks(key)
 		q = q or { id = id, title = rec.title, level = rec.level, minLevel = rec.minLevel }
 		local who, why = D.QuestFor(q)
 		if why == "class" or why == "race" then return nil, "excluded" end
+		-- The journal page can retain a class list even when an older Codex
+		-- pack only has a name placeholder and cannot answer QuestFor.
+		if type(q.classes) == "table" and #q.classes > 0 then
+			local allowed = false
+			for _, class in ipairs(q.classes) do if class == player.class then allowed = true end end
+			if not allowed then return nil, "excluded" end
+		end
 		if who and not why then
 			local classOK, raceOK = true, true
 			if who.classes and #who.classes > 0 then
@@ -238,7 +245,7 @@ function DungeonAPI.GetTasks(key)
 				local satisfied = false
 				for _, dep in ipairs(group) do
 					local prerequisite = byID[dep]
-					if prerequisite and prerequisite.status == "completed" and prerequisite.dataResolved then
+					if prerequisite and (prerequisite.status == "completed" or prerequisite.status == "superseded") and prerequisite.dataResolved then
 						satisfied = true
 						break
 					end
