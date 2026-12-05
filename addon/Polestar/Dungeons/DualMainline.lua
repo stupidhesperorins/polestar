@@ -90,7 +90,11 @@ local function dungeonTrack(player)
  for _, d in ipairs(Dungeons.List()) do
   local low, high = d.floor or d.minLevel, d.maxLevel
   local count = d.quests and d.quests[side] or 0
-  if d.kind == "dungeon" and count > 0 and low and level >= low and (not high or level <= high)
+  -- The page's floor and max level describe the dungeon run, not every
+  -- quest's pickup window. PickupPlan(key, true) applies each quest's own
+  -- minimum and OfferLevel rules; filtering the whole dungeon by its floor
+  -- would hide lower-level quests that are still available before that run.
+  if d.kind == "dungeon" and count > 0
    and not (Dungeons.EnemyCapital and Dungeons.EnemyCapital(d.key, side)) then
    local plan, reason = Dungeons.PickupPlan(d.key, true)
    if plan then
