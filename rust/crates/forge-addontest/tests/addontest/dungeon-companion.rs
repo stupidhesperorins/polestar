@@ -237,3 +237,34 @@ emit({ active = PolestarDungeonRouteDB.activeKey, lowCalls = calls.low or 0, sel
 	.remove(0);
 	assert_eq!(out, json!({ "active": "level-appropriate", "lowCalls": 0, "selectedCalls": 2 }));
 }
+
+
+#[test]
+fn an_accepted_quest_stays_active_below_its_level_gate_and_after_level_up() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 800, title = "Accepted dungeon quest", faction = "A", level = 40, minLevel = 35, chain = {} } } end
+D.Quest = function(_, id)
+	if id == 800 then return { id = id, title = "Accepted dungeon quest", faction = "A", level = 40, minLevel = 35, chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id) return { id = id, title = "Accepted dungeon quest", level = 40, minLevel = 35, pre = {}, preAny = {} } end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+local level = 20
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = level, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function() return false end
+Polestar.Compat.IsOnQuest = function(id) return id == 800 end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local low = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(low.tasks[1].status == "active", "an accepted quest is not downgraded to waiting-level")
+level = 50
+local high = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(high.tasks[1].status == "active", "the accepted quest remains tracked after level-up")
+assert(high.complete == false)
+emit({ low = low.tasks[1].status, high = high.tasks[1].status, complete = high.complete })
+"#);
+	assert_eq!(out, json!({ "low": "active", "high": "active", "complete": false }));
+}
