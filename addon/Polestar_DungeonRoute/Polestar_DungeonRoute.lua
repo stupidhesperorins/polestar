@@ -228,11 +228,12 @@ local function render()
 			local place = task.inside == true and "副本内前置"
 				or task.inside == false and "野外前置"
 				or "前置·位置未确认"
+			if task.required == false then place = place .. "·可选分支" end
 			prefix = task.source == "preAny" and ("[" .. place .. "·任选其一] ") or ("[" .. place .. "] ")
 		elseif task.kind == "chain_candidate" then
-			prefix = "[任务链候选] "
+			prefix = "[任务链候选·非必做] "
 		elseif task.kind == "quest_parent" then
-			prefix = "[父任务·先接取并保留] "
+			prefix = task.required == false and "[父任务候选] " or "[父任务·先接取并保留] "
 		elseif task.kind == "follow_up" then
 			prefix = task.required == false and "[后续候选] " or "[后续任务] "
 		end
