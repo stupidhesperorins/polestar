@@ -196,7 +196,7 @@ test('companion route stays on a dungeon until its full snapshot is complete, th
 		login: true,
 		script: `
 UnitFactionGroup = function() return "Alliance" end
-UnitLevel = function() return 35 end
+UnitLevel = function() return 25 end
 local summaries = {
 	{ key = "first", name = "First Dungeon", minLevel = 20, quests = { A = 1, H = 0 } },
 	{ key = "second", name = "Second Dungeon", minLevel = 30, quests = { A = 1, H = 0 } },
