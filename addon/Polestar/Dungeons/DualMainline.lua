@@ -175,6 +175,6 @@ end
 ns.RegisterCommand("dual", function()
  local ok, result = Dual.Open()
  if not ok then
-  ns.Print(ns.L["No class or dungeon quest track is available for this character."])
+  ns.Print(ns.L["Nothing to pick up"])
  end
-end, ns.L["Open the class and dungeon quest tracks in separate guide tabs"])
+end)
