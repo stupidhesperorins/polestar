@@ -18,7 +18,7 @@ local function player()
 end
 local function faction()
 	local f = player().faction
-	return f == "Alliance" and "A" or f == "Horde" and "H" or nil
+	return f == "Alliance" or f == "A" and "A" or f == "Horde" or f == "H" and "H" or nil
 end
 local function questState(id)
 	local C = ns.Compat
@@ -33,16 +33,15 @@ local function dungeonQuests(key)
 	local Dg = D()
 	local all = Dg.Quests(key, faction())
 	local seen, out = {}, {}
-	for _, q in ipairs(all or {}) do
-		if q.id and not seen[q.id] then seen[q.id] = true; out[#out + 1] = q end
-		for _, id in ipairs(q.chain or {}) do
-			local follow = Dg.Quest(key, id)
-			if follow and follow.id and not seen[follow.id] then
-				seen[follow.id] = true
-				out[#out + 1] = follow
-			end
-		end
+	local function add(q)
+		if type(q) ~= "table" or not q.id or seen[q.id] then return end
+		seen[q.id] = true
+		out[#out + 1] = q
+		-- Page quests carry the complete follow-up chain as IDs. Walk it
+		-- recursively so follow-ups several steps beyond the first are kept.
+		for _, id in ipairs(q.chain or {}) do add(Dg.Quest(key, id)) end
 	end
+	for _, q in ipairs(all or {}) do add(q) end
 	table.sort(out, function(a,b)
 		if (a.minLevel or a.level or 0) ~= (b.minLevel or b.level or 0) then
 			return (a.minLevel or a.level or 0) < (b.minLevel or b.level or 0)
