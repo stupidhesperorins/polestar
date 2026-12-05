@@ -13,7 +13,7 @@ function runFixture(lua) {
 	return result;
 }
 
-test('public dungeon API includes chains and outdoor prerequisites, without exposing mutable internals', () => {
+test('public dungeon API includes journal candidates and mandatory outdoor prerequisites without exposing mutable internals', () => {
 	const out = runFixture(`
 local D, C = Polestar.Dungeons, Polestar.Codex
 D.Load = function() return true end
@@ -40,7 +40,9 @@ local found = {}
 for _, q in ipairs(result.tasks) do found[q.id] = q end
 assert(found[100] and found[101] and found[200], "dungeon chain and outdoor prerequisite are included")
 assert(found[200].kind == "prerequisite", "outdoor prerequisite is explicitly classified")
-assert(result.complete == false, "unfinished chain and prerequisite must block completion")
+assert(found[101].kind == "chain_candidate" and found[101].required == false,
+	"the capped journal chain is contextual unless Codex marks an entry as blocking")
+assert(result.complete == false, "the mandatory outdoor prerequisite must block completion")
 found[100].title = "mutated"
 assert(D.Quest("test-dungeon", 100).title == "Dungeon Quest", "API result must be detached")
 emit({ count = #result.tasks, complete = result.complete, prerequisite = found[200].kind })
