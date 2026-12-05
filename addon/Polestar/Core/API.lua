@@ -105,7 +105,7 @@ function DungeonAPI.GetTasks(key)
 			end
 			if not classOK or not raceOK then return end
 		end
-		if q.faction and q.faction ~= side then return end
+		if (q.faction or rec.faction) and (q.faction or rec.faction) ~= side then return end
 		local item = {
 			id = id, title = q.title or rec.title or ("Quest " .. id),
 			level = q.level or rec.level, minLevel = q.minLevel or rec.minLevel,
@@ -134,7 +134,6 @@ function DungeonAPI.GetTasks(key)
 			unresolved[#unresolved + 1] = id
 		else
 			for _, pre in ipairs(rec.pre or {}) do
-				local before = #tasks
 				add(pre, "prerequisite", "pre")
 				local parent = byID[id]
 				if parent then parent.prerequisites[#parent.prerequisites + 1] = pre end
