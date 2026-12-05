@@ -145,6 +145,14 @@ function DungeonAPI.GetTasks(key)
 		if existing then
 			if required and existing.status ~= "superseded" then existing.required = true end
 			if selectedAlternative then existing.selectedAlternative = true end
+			local priority = { prerequisite = 1, follow_up = 2, dungeon = 3 }
+			local oldKind = existing.kind
+			if (priority[kind] or 0) > (priority[oldKind] or 0) then
+				existing.kind, existing.source = kind, source
+				if oldKind == "prerequisite" and kind ~= "prerequisite" and existing.processed and not existing.followUpsExpanded then
+					queue[#queue + 1] = id
+				end
+			end
 			if expand and not existing.expanded then
 				existing.expanded = true
 				queue[#queue + 1] = id
@@ -182,6 +190,10 @@ function DungeonAPI.GetTasks(key)
 		}
 		if superseded then item.required, item.status = false, "superseded"
 		else item.status = block == "unresolved" and "unresolved" or questState(id, item.level, item.minLevel, block) end
+		if rec.direct and item.status ~= "completed" then
+			item.status = "unresolved"
+			noteUnresolved("direct-quest-state:" .. id)
+		end
 		byID[id] = item
 		tasks[#tasks + 1] = item
 		if expand then
@@ -247,6 +259,7 @@ function DungeonAPI.GetTasks(key)
 		local task = byID[id]
 		local q = D.Quest(key, id)
 		local rec = C.Quest(id)
+		task.processed = true
 		if not rec then
 			noteUnresolved(id)
 			task.status = "unresolved"
@@ -291,9 +304,12 @@ function DungeonAPI.GetTasks(key)
 				task.prerequisiteGroups[#task.prerequisiteGroups + 1] = group
 			end
 
-			for _, follow in ipairs(C.FollowUps(id) or {}) do
-				add(follow.id, "follow_up", "codex", true, true)
-				task.followUps[#task.followUps + 1] = follow.id
+			if task.kind ~= "prerequisite" and not task.followUpsExpanded then
+				task.followUpsExpanded = true
+				for _, follow in ipairs(C.FollowUps(id) or {}) do
+					add(follow.id, "follow_up", "codex", true, true)
+					task.followUps[#task.followUps + 1] = follow.id
+				end
 			end
 		end
 	end
