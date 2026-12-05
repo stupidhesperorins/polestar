@@ -148,7 +148,7 @@ fn companion_holds_each_dungeon_until_complete_skips_other_faction_and_stops_at_
 		],
 		script: r#"
 UnitFactionGroup = function() return "Alliance" end
-UnitLevel = function() return 35 end
+UnitLevel = function() return 25 end
 local summaries = {
 	{ key = "first", name = "First", minLevel = 20, quests = { A = 1, H = 0 } },
 	{ key = "second", name = "Second", minLevel = 30, quests = { A = 1, H = 0 } },
@@ -189,4 +189,39 @@ emit({ active = PolestarDungeonRouteDB.activeKey or "none", finished = PolestarD
 	})
 	.remove(0);
 	assert_eq!(out, json!({ "active": "none", "finished": true, "firstCalls": 3, "secondCalls": 2 }));
+}
+
+
+#[test]
+fn companion_starts_at_the_highest_dungeon_level_reached_by_the_character() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 35 end
+Polestar.API.Dungeons.List = function()
+	return {
+		{ key = "low", name = "Low dungeon", minLevel = 20, quests = { A = 1, H = 0 } },
+		{ key = "level-appropriate", name = "Level-appropriate dungeon", minLevel = 30, quests = { A = 1, H = 0 } },
+	}
+end
+local calls = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	calls[key] = (calls[key] or 0) + 1
+	return { dungeon = { name = key }, faction = "Alliance", level = 35, complete = false,
+		tasks = {}, unresolved = {} }
+end
+stub.login()
+assert(PolestarDungeonRouteDB.activeKey == "level-appropriate",
+	"a high-level character should not be sent back to the lowest dungeon")
+emit({ active = PolestarDungeonRouteDB.activeKey, lowCalls = calls.low or 0, selectedCalls = calls["level-appropriate"] })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "active": "level-appropriate", "lowCalls": 0, "selectedCalls": 2 }));
 }
