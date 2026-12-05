@@ -137,7 +137,13 @@ emit({ complete = result.complete, count = #result.tasks, status = result.tasks[
 
 #[test]
 fn companion_holds_each_dungeon_until_complete_skips_other_faction_and_stops_at_the_end() {
-	let out = run(r#"
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
 UnitFactionGroup = function() return "Alliance" end
 UnitLevel = function() return 35 end
 local summaries = {
@@ -160,8 +166,6 @@ Polestar.API.Dungeons.GetTasks = function(key)
 	if key == "second" then return second end
 	return nil, "unknown"
 end
-local chunk = assert(loadfile("addon/Polestar_DungeonRoute/Polestar_DungeonRoute.lua"))
-chunk("Polestar_DungeonRoute", {})
 stub.login()
 assert(PolestarDungeonRouteDB.activeKey == "first", "start at first Alliance dungeon")
 assert(calls.second == nil and calls["horde-only"] == nil, "do not skip incomplete work or enter the other faction")
@@ -177,6 +181,9 @@ stub.fire("QUEST_LOG_UPDATE")
 assert(calls.second == count, "terminal route must stay stopped")
 emit({ active = PolestarDungeonRouteDB.activeKey or "none", finished = PolestarDungeonRouteDB.finished,
 	firstCalls = calls.first, secondCalls = calls.second })
-"#);
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
 	assert_eq!(out, json!({ "active": "none", "finished": true, "firstCalls": 3, "secondCalls": 2 }));
 }
