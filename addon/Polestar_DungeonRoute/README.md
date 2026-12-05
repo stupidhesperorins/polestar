@@ -1,9 +1,10 @@
-# Polestar Dungeon Route
+# Polestar Dual Mainline
 
-An optional extension that adds a **dungeon-only route mode inside the
-existing Polestar guide window**. It does not open a second window and does not
-replace or redesign Polestar's normal guide mode. It requires the matching
-Polestar build and uses only the documented `Polestar.API` surface.
+An optional extension that adds an automatic **dungeon + class dual-mainline
+view inside the existing Polestar guide window**. It does not open a second
+window or replace Polestar's normal guide mode. It requires the matching
+Polestar build and reads the character's class, race, faction, level and quest
+state automatically.
 
 ## Install for in-game testing
 
@@ -16,16 +17,21 @@ Polestar build and uses only the documented `Polestar.API` surface.
 4. Copy the ZIP's `addon/Polestar_DungeonRoute` folder into the same
    `AddOns` directory.
 5. Keep your existing Codex / dungeon data-pack addons installed and enabled.
-6. Enable **Polestar** and **Polestar Dungeon Route**, then reload the UI.
-7. In the original Polestar guide window, use the **副本** control beside the
-   step navigation to switch into dungeon-only mode. Use it again to return
-   to the original guide.
+6. Enable **Polestar** and **Polestar Dual Mainline**, then reload the UI.
+7. In the original Polestar guide window, use the **双主线** control beside the
+   step navigation to open the combined view. Use it again to return to the
+   original guide.
 
 ## In-window behavior
 
 - The original Polestar guide window remains the only guide window.
-- The **副本** control switches between the original guide and the dungeon-only
+- The **双主线** control switches between the original guide and the combined
   route view.
+- The panel displays two independent sections together: **副本任务主线** and
+  **职业任务主线**. Completing one track never marks the other complete.
+- The class track automatically selects a matching class guide for the
+  character's class, race and faction; completed quests disappear as the
+  quest state changes.
 - The dungeon selector is a dropdown inside that same window. It lists only
   dungeons with tasks for the character's detected faction.
 - Selecting a dungeon manually recalculates its progress from the current
@@ -39,7 +45,7 @@ Polestar build and uses only the documented `Polestar.API` surface.
 
 ## In-game test checklist
 
-1. Confirm the **副本** control appears in the original guide window, not in a
+1. Confirm the **双主线** control appears in the original guide window, not in a
    separate popup.
 2. Open the dropdown and confirm it lists only dungeons applicable to the
    character's faction; manually select a different dungeon.
