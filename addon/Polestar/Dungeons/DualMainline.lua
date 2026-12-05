@@ -34,7 +34,7 @@ local function guideForClass(player)
  for _, tab in ipairs(tabs) do
   if tab.category == "Class" then
    local g = G.Get(tab.guideId)
-   if g and E.GetGuideState(g.id) ~= "done" then return g, "active" end
+   if g and G.GuideMatches(g, player) and E.GetGuideState(g.id) ~= "done" then return g, "active" end
   end
  end
  local ready = CQ and CQ.Ready and CQ.Ready() or {}
@@ -57,7 +57,7 @@ local function classTrack(player)
  for _, step in ipairs(g.steps or {}) do
   if not step.only or ns.Guides.Matches(step.only, player) then
    for _, goal in ipairs(step.goals or {}) do
-    if goal.quest and not goal.optional and (not goal.only or ns.Guides.Matches(goal.only, player)) then
+    if goal.t == "accept" and goal.quest and not goal.optional and (not goal.only or ns.Guides.Matches(goal.only, player)) then
      local id = goal.quest
      if not seen[id] then
       seen[id] = true
