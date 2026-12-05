@@ -1,3 +1,19 @@
+//! Conservative handling of mutually exclusive quests inside any-of prerequisites.
+use forge_addontest::{emitted, Addon, RunAddon};
+use serde_json::{json, Value};
+
+const FILES: [&str; 3] = ["Core/Core.xml", "Lookup/Lookup.xml", "Dungeons/Dungeons.xml"];
+
+fn run(script: &str) -> Value {
+	emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![Addon::files("Polestar", &FILES)],
+		script: script.into(),
+		..Default::default()
+	})
+	.remove(0)
+}
+
 
 
 #[test]
