@@ -221,7 +221,9 @@ local function render()
 	for _, task in ipairs(snapshot.tasks or {}) do
 		local prefix = ""
 		if task.kind == "prerequisite" or task.kind == "prerequisite_option" then
-			local place = task.inside and "副本内前置" or "野外前置"
+			local place = task.inside == true and "副本内前置"
+				or task.inside == false and "野外前置"
+				or "前置·位置未确认"
 			prefix = task.source == "preAny" and ("[" .. place .. "·任选其一] ") or ("[" .. place .. "] ")
 		elseif task.kind == "chain_candidate" then
 			prefix = "[任务链候选] "
