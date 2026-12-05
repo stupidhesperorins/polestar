@@ -77,6 +77,9 @@ local function chooseTask(result)
 				if child.dataResolved ~= false and child.status == "available" then
 					return child
 				end
+				if child.status == "active" or child.status == "ready" then
+					return child
+				end
 				if child.status ~= "completed" and child.status ~= "superseded" then
 					chainWaiting = true
 				end
