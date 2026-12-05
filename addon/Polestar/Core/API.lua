@@ -122,7 +122,12 @@ function DungeonAPI.GetTasks(key)
 		queue[#queue + 1] = id
 	end
 
-	for _, q in ipairs(D.Quests(key, side)) do add(q.id, "dungeon", "journal") end
+	local roots = D.Quests(key, side)
+	if #roots == 0 and summary.quests and (summary.quests[side] or 0) > 0 then
+		return { dungeon = copy(summary), faction = player.faction, level = player.level,
+			tasks = {}, unresolved = { "dungeon-page-unavailable:" .. key }, complete = false }
+	end
+	for _, q in ipairs(roots) do add(q.id, "dungeon", "journal") end
 	local cursor = 1
 	while cursor <= #queue do
 		local id = queue[cursor]
