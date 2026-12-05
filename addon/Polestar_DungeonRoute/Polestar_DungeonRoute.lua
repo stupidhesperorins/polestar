@@ -108,11 +108,16 @@ local function navigateTask(task)
 	if DB.navTaskID == routeID then return end
 	local D = Polestar and Polestar.Dungeons
 	local ok = false
-	if task.inside == true then
-		-- An inside quest is reached through this dungeon's own entrance.
+	-- A ready quest must be handed in before the route advances. Use its
+	-- finish location, not the original pickup point; this matters for
+	-- dungeon quests that begin outside and are turned in outside as well.
+	local point = task.status == "ready" and task.finish or task.start
+	local inside = task.status == "ready" and point and point.inside == true
+		or task.status ~= "ready" and task.inside == true
+	if inside then
 		if D and D.GuideTo then ok = D.GuideTo(snapshot.dungeon.key) end
-	elseif task.start and task.start.map and task.start.x and task.start.y then
-		if D and D.GuideToPoint then ok = D.GuideToPoint(task.start, task.title) end
+	elseif point and point.map and point.x and point.y then
+		if D and D.GuideToPoint then ok = D.GuideToPoint(point, task.title) end
 	end
 	if ok then DB.navTaskID = routeID end
 end
