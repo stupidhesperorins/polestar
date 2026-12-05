@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { runAddon } = require('./helpers/lua');
 
-function runDual(noDungeon = false) {
+function runDual(noDungeon = false, wrongClass = false) {
   const flag = noDungeon ? 'true' : 'false';
   const script = `
 local C = Polestar.Compat
@@ -12,7 +12,7 @@ C.IsQuestCompleted = function(id) return id == 101 end
 C.IsOnQuest = function(id) return id == 102 end
 local G = Polestar.Guides
 G.Matches = function() return true end
-G.GuideMatches = function() return true end
+G.GuideMatches = function(g) return not WRONG_CLASS or g.id ~= "test-mage-chain" end
 G.Get = function(id)
  if id ~= "test-mage-chain" then return nil end
  return { id = id, title = "Mage class chain", steps = {
@@ -47,7 +47,7 @@ local model = D.DualMainline.Model()
 emit({ classStatus = model.class.status, classCount = model.class.remaining,
  classFirst = model.class.tasks[1] and model.class.tasks[1].quest,
  dungeonStatus = model.dungeon.status, dungeonCount = model.dungeon.remaining })
-`.replace(/NO_DUNGEON/g, flag);
+`.replace(/NO_DUNGEON/g, flag).replace(/WRONG_CLASS/g, wrongClass ? "true" : "false");
   const [out] = runAddon({ stubs: ['stub_world.lua'], addons: ['Polestar'], login: true, script }).emitted;
   return out;
 }
@@ -67,4 +67,12 @@ test('an unavailable dungeon does not block the class quest track', () => {
   assert.equal(out.classCount, 2);
   assert.equal(out.dungeonStatus, 'unavailable');
   assert.equal(out.dungeonCount, 0);
+});
+
+
+test("an active class tab for another class is not used as this character's class track", () => {
+  const out = runDual(false, true);
+  assert.equal(out.classStatus, 'unavailable');
+  assert.equal(out.classCount, 0);
+  assert.equal(out.dungeonStatus, 'ready');
 });
