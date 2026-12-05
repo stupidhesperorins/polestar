@@ -58,7 +58,8 @@ assert(found[100].objectiveText == "Defeat the dungeon boss")
 assert(found[200].objectiveText == "Destroy the ward", "Codex-only prerequisites receive objective text")
 assert(found[100].start.npc[1] == 123 and found[100].finish.npc[1] == 456,
 	"Codex giver and ender locations fill missing journal locations")
-assert(found[100].objectives[1].type == "kill", "Codex objectives fill an empty journal objective list")
+assert(found[100].objectives[1].k == "kill" and found[100].objectives[1].n == 2,
+	"Codex objectives are normalized to the journal task schema")
 assert(result.complete == false, "one completed task cannot finish the dungeon")
 found[100].title = "caller mutation"
 assert(D.Quest("test", 100).title == "Dungeon quest", "public snapshot must be detached")
