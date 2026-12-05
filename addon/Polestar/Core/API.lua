@@ -194,15 +194,17 @@ function DungeonAPI.GetTasks(key)
 		if item and (expandedRequired[id] == nil or (item.required and expandedRequired[id] ~= "required")) then
 			expandedRequired[id] = item.required and "required" or true
 			local q, rec = D.Quest(key, id), C.Quest(id)
+			-- The journal's explicit chain remains useful even if the Codex
+			-- quest record is missing; keep every known linked quest visible.
+			for _, child in ipairs(q and q.chain or {}) do
+				add(child, "dungeon", "chain", item.required)
+			end
 			if not hasQuestRecord(rec) then
 				if item.required then noteUnresolved("quest-record:" .. id, true) end
 				item.dataResolved = false
 				item.status = "unresolved"
 			else
 				item.prerequisiteAny = {}
-				for _, child in ipairs(q and q.chain or {}) do
-					add(child, "dungeon", "chain", item.required)
-				end
 				for _, pre in ipairs(rec.pre or {}) do
 					local dependency, why = add(pre, "prerequisite", "pre", item.required)
 					if dependency then
@@ -220,13 +222,16 @@ function DungeonAPI.GetTasks(key)
 					if not dependency and why ~= "excluded" then noteUnresolved(pre, false) end
 				end
 				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
-				for _, follow in ipairs(C.FollowUps(id) or {}) do
-					local child = add(follow.id, "follow_up", "codex", item.required)
-					if child then
-						local found = false
-						for _, prev in ipairs(item.followUps) do if prev == follow.id then found = true end end
-						if not found then item.followUps[#item.followUps + 1] = follow.id end
-					end
+			end
+			-- FollowUps is indexed from the child quests' prerequisite fields;
+			-- it can still reveal the next quest when this quest's own record
+			-- is unavailable.
+			for _, follow in ipairs(C.FollowUps(id) or {}) do
+				local child = add(follow.id, "follow_up", "codex", item.required)
+				if child then
+					local found = false
+					for _, prev in ipairs(item.followUps) do if prev == follow.id then found = true end end
+					if not found then item.followUps[#item.followUps + 1] = follow.id end
 				end
 			end
 		end
