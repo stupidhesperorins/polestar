@@ -105,6 +105,64 @@ local function taskLabel(t)
 	return s
 end
 
+-- Build the class track from Polestar's own class guide registry. The
+-- character identity and quest state come from the client, so no per-class
+-- import string or manual selector is needed.
+local function classTasks()
+	local G, E, C = Polestar.Guides, Polestar.Engine, Polestar.Compat
+	if not (G and G.List and G.Get and G.GuideMatches and C and C.GetPlayerInfo) then
+		return nil, "职业指南索引暂不可用。"
+	end
+	local ok, player = pcall(C.GetPlayerInfo)
+	if not ok or type(player) ~= "table" then return nil, "正在识别角色职业与阵营……" end
+	local chosen
+	local tabs = E and E.GetTabs and E.GetTabs() or {}
+	for _, tab in ipairs(tabs) do
+		if tab.category == "Class" then
+			local g = G.Get(tab.guideId)
+			if g and G.GuideMatches(g, player) and (not E.GetGuideState or E.GetGuideState(g.id) ~= "done") then chosen = g; break end
+		end
+	end
+	if not chosen then
+		for _, h in ipairs(G.List()) do
+			if h.category == "Class" and G.GuideMatches(h, player) then
+				local state = E and E.GetGuideState and E.GetGuideState(h.id)
+				if state == "started" then chosen = G.Get(h.id); break end
+			end
+		end
+	end
+	if not chosen then
+		local ready = Polestar.QoL and Polestar.QoL.ClassQuests and Polestar.QoL.ClassQuests.Ready
+		local list = ready and ready() or {}
+		for _, h in ipairs(list) do
+			local g = G.Get(h.id)
+			if g and G.GuideMatches(g, player) then chosen = g; break end
+		end
+	end
+	if not chosen then return {}, "当前角色没有可用的职业任务指南。" end
+	local result, seen = {}, {}
+	for _, step in ipairs(chosen.steps or {}) do
+		if not step.only or G.Matches(step.only, player) then
+			for _, goal in ipairs(step.goals or {}) do
+				if goal.t == "accept" and type(goal.quest) == "number" and not goal.optional
+					and (not goal.only or G.Matches(goal.only, player)) and not seen[goal.quest] then
+					seen[goal.quest] = true
+					local state = "available"
+					if C.IsQuestCompleted and C.IsQuestCompleted(goal.quest) then state = "completed"
+					elseif C.IsOnQuest and C.IsOnQuest(goal.quest) then
+						state = C.IsQuestReadyForTurnIn and C.IsQuestReadyForTurnIn(goal.quest) and "ready" or "active"
+					end
+					if state ~= "completed" then
+						result[#result + 1] = { id=goal.quest, title=goal.title or goal.questTitle or ("职业任务 "..goal.quest),
+							status=state, map=goal.map, x=goal.x, y=goal.y }
+					end
+				end
+			end
+		end
+	end
+	return result, chosen.title or chosen.id
+end
+
 local panel, dropdown, scroll, content, summary, rows = nil, nil, nil, nil, nil, {}
 local active = false
 local function createPanel(parts)
@@ -124,7 +182,7 @@ local function createPanel(parts)
 		nav.psButtons = nav.psButtons or {}
 		nav.psButtons[#nav.psButtons+1] = button
 		button:SetScript("OnEnter", function(self)
-			if W.Tooltip then W.Tooltip(self, "ANCHOR_BOTTOM", "任务路线", {"切换原有指南与仅副本任务路线"}) end
+			if W.Tooltip then W.Tooltip(self, "ANCHOR_BOTTOM", "任务路线", {"切换原有指南与副本/职业双主线任务"}) end
 		end)
 		button:SetScript("OnLeave", function() if W.HideTooltip then W.HideTooltip(button) end end)
 	end
@@ -137,7 +195,7 @@ local function createPanel(parts)
 	bg:SetColorTexture(0.025,0.035,0.055,0.97)
 	local heading = panel:CreateFontString(nil,"OVERLAY","GameFontNormal")
 	heading:SetPoint("TOPLEFT",panel,"TOPLEFT",14,-12)
-	heading:SetText("仅副本任务路线")
+	heading:SetText("双主线任务路线")
 	summary = panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
 	summary:SetPoint("TOPLEFT",heading,"BOTTOMLEFT",0,-8)
 	summary:SetPoint("RIGHT",panel,"RIGHT",-12,0)
@@ -191,35 +249,50 @@ local function createPanel(parts)
 		if not panel or not panel:IsShown() then return end
 		if dirty then refresh() end
 		for _,r in ipairs(rows) do r:Hide() end
-		if message then summary:SetText(message); content:SetHeight(1); return end
-		if not snapshot then summary:SetText("没有可显示的副本任务。"); content:SetHeight(1); return end
-		local total,done,count=0,0,0
-		for _,t in ipairs(snapshot.tasks or {}) do
-			count=count+1
-			if t.required~=false then
-				total=total+1
-				if t.status=="completed" or t.status=="superseded" or (t.kind=="quest_parent" and (t.status=="active" or t.status=="ready")) then done=done+1 end
-			end
-		end
-		summary:SetText(string.format("%s  ·  %s阵营  ·  等级 %s  ·  必需任务 %d/%d（共 %d 项）",
-			snapshot.dungeon.name or "副本",side=="A" and "联盟" or "部落",tostring(snapshot.level or "?"),done,total,count))
-		UIDropDownMenu_SetText(dropdown,snapshot.dungeon.name or "选择副本")
 		local y=-2
-		for i,t in ipairs(snapshot.tasks or {}) do
-			local r=rows[i]
+		local function line(index, value, indent)
+			local r=rows[index]
 			if not r then
 				r=content:CreateFontString(nil,"ARTWORK","GameFontHighlightSmall")
-				r:SetWidth(450); r:SetJustifyH("LEFT"); r:SetWordWrap(true); rows[i]=r
+				r:SetWidth(450); r:SetJustifyH("LEFT"); r:SetWordWrap(true); rows[index]=r
 			end
-			r:ClearAllPoints(); r:SetPoint("TOPLEFT",content,"TOPLEFT",5,y); r:SetText(taskLabel(t)); r:Show()
-			y=y-math.max(24,(r:GetStringHeight() or 18)+7)
+			r:ClearAllPoints(); r:SetPoint("TOPLEFT",content,"TOPLEFT",indent or 5,y)
+			r:SetText(value); r:Show()
+			y=y-math.max(22,(r:GetStringHeight() or 18)+6)
 		end
-		if #(snapshot.unresolved or {})>0 then
-			local i=#snapshot.tasks+1; local r=rows[i]
-			if not r then r=content:CreateFontString(nil,"ARTWORK","GameFontHighlightSmall"); r:SetWidth(450); r:SetJustifyH("LEFT"); r:SetWordWrap(true); rows[i]=r end
-			r:ClearAllPoints(); r:SetPoint("TOPLEFT",content,"TOPLEFT",5,y-8)
-			r:SetText("待确认数据："..table.concat(snapshot.unresolved,", ").."（必需任务未解析会阻止路线推进）"); r:Show()
-			y=y-math.max(40,(r:GetStringHeight() or 30)+12)
+		line(1, "|cffffd36a副本任务主线|r", 5)
+		if snapshot then
+			local total,done,count=0,0,0
+			for _,t in ipairs(snapshot.tasks or {}) do
+				count=count+1
+				if t.required~=false then
+					total=total+1
+					if t.status=="completed" or t.status=="superseded" or (t.kind=="quest_parent" and (t.status=="active" or t.status=="ready")) then done=done+1 end
+				end
+			end
+			line(2,string.format("%s · %s阵营 · 等级 %s · 必需任务 %d/%d（共 %d 项）",
+				snapshot.dungeon.name or "副本",side=="A" and "联盟" or "部落",tostring(snapshot.level or "?"),done,total,count),5)
+			UIDropDownMenu_SetText(dropdown,snapshot.dungeon.name or "选择副本")
+			for i,t in ipairs(snapshot.tasks or {}) do line(2+i,taskLabel(t),12) end
+			if #(snapshot.unresolved or {})>0 then
+				line(3+#snapshot.tasks,"待确认数据："..table.concat(snapshot.unresolved,", ").."（必需任务未解析会阻止路线推进）",12)
+			end
+		else
+			line(2,message or "当前没有可追踪的副本任务。",12)
+		end
+		local classList, classTitle = classTasks()
+		y=y-8
+		line(1000,"|cffffd36a职业任务主线|r",5)
+		if classList and #classList>0 then
+			line(1001,(type(classTitle)=="string" and classTitle or "当前职业").." · 待完成 "..#classList.." 项",5)
+			for i,t in ipairs(classList) do
+				local textValue=(t.title or ("任务 "..t.id)).." · "..(statusText[t.status] or t.status)
+				line(1001+i,textValue,12)
+			end
+		elseif classList then
+			line(1002,classTitle or "当前没有待完成的职业任务。",12)
+		else
+			line(1002,classTitle or "职业任务数据暂不可用。",12)
 		end
 		content:SetHeight(math.max(1,-y))
 		scroll:SetVerticalScroll(0)
