@@ -73,6 +73,8 @@ mod dungeons_forever_quests;
 mod dungeons_pickup;
 #[path = "dungeons-runtime.rs"]
 mod dungeons_runtime;
+#[path = "dungeon-companion.rs"]
+mod dungeon_companion;
 #[path = "dungeons-sides.rs"]
 mod dungeons_sides;
 mod e2e;
