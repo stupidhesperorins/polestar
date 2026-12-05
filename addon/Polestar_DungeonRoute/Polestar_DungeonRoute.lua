@@ -214,7 +214,10 @@ local function render()
 		count = count + 1
 		if task.required ~= false then
 			requiredTotal = requiredTotal + 1
-			if task.status == "completed" or task.status == "superseded" then requiredDone = requiredDone + 1 end
+			if task.status == "completed" or task.status == "superseded"
+				or (task.kind == "quest_parent" and (task.status == "active" or task.status == "ready")) then
+				requiredDone = requiredDone + 1
+			end
 		end
 	end
 	summaryText:SetText(string.format("%s   等级 %s   进度 %d/%d（任务条目 %d）",
