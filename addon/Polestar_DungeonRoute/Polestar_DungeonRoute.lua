@@ -34,11 +34,18 @@ local function chooseInitial()
 	end
 	if not dungeons then return nil end
 	local level = UnitLevel and UnitLevel("player") or 1
+	local best, bestLevel
 	for _, dungeon in ipairs(dungeons) do
-		if hasTasks(dungeon) and (not dungeon.minLevel or dungeon.minLevel <= level) then
-			DB.activeKey = dungeon.key
-			return DB.activeKey
+		local minLevel = dungeon.minLevel or 1
+		if hasTasks(dungeon) and minLevel <= level and (not bestLevel or minLevel >= bestLevel) then
+			best, bestLevel = dungeon, minLevel
 		end
+	end
+	-- Start at the highest dungeon level the character has reached, rather
+	-- than sending a high-level character back to the first low-level instance.
+	if best then
+		DB.activeKey = best.key
+		return DB.activeKey
 	end
 	for _, dungeon in ipairs(dungeons) do
 		if hasTasks(dungeon) then
