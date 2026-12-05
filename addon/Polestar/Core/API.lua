@@ -78,7 +78,9 @@ local function questState(id, level, minLevel, closedBy)
 		end
 	end
 	local player = C.GetPlayerInfo and C.GetPlayerInfo()
-	local required = minLevel or level
+	-- Quest level is a difficulty label, not an acceptance gate. Only
+	-- Codex/Journal minLevel is authoritative enough to show a level wait.
+	local required = minLevel
 	if type(required) == "number" and player and player.level < required then return "waiting_level" end
 	return "available"
 end
