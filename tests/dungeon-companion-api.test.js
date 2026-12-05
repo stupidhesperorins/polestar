@@ -107,3 +107,32 @@ emit({ complete = result.complete, status = result.tasks[1].status })
 `);
 	assert.deepEqual(out, { complete: false, status: 'unresolved' });
 });
+
+
+test('a mutually exclusive dungeon quest is resolved when its closing alternative is taken', () => {
+	const out = runFixture(`
+local D, C = Polestar.Dungeons, Polestar.Codex
+D.Load = function() return true end
+D.List = function() return {} end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 500, title = "Exclusive Branch A", faction = "A", chain = {}, closedBy = { 501 } } } end
+D.Quest = function(_, id)
+	if id == 500 then return { id = id, title = "Exclusive Branch A", faction = "A", chain = {}, closedBy = { 501 } } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id)
+	if id == 500 then return { id = id, title = "Exclusive Branch A", pre = {}, preAny = {}, closedBy = { 501 } } end
+	if id == 501 then return { id = id, title = "Exclusive Branch B", pre = {}, preAny = {} } end
+end
+C.FollowUps = function() return {} end
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 30, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function(id) return id == 501 end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(result.tasks[1].status == "superseded")
+assert(result.complete == true, "a mutually exclusive task closed by its alternative is resolved")
+emit({ complete = result.complete, status = result.tasks[1].status })
+`);
+	assert.deepEqual(out, { complete: true, status: 'superseded' });
+});
