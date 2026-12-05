@@ -46,7 +46,7 @@ end
 
 function DungeonAPI.List()
 	local D = ns.Dungeons
-	if not (D and D.Load) then return nil, "unavailable" end
+	if not (D and D.Load and D.List) then return nil, "unavailable" end
 	local ok, reason = D.Load()
 	if not ok then return nil, reason end
 	return copy(D.List())
@@ -94,7 +94,8 @@ end
 
 function DungeonAPI.GetTasks(key)
 	local D, C = ns.Dungeons, ns.Codex
-	if not (D and D.Load and D.Quests and D.Quest and C and C.Quest and C.FollowUps) then
+	if not (D and D.Load and D.Get and D.Quests and D.Quest and D.QuestFor
+		and C and C.Quest and C.FollowUps) then
 		return nil, "unavailable"
 	end
 	local ok, reason = D.Load()
@@ -298,19 +299,21 @@ function DungeonAPI.GetTasks(key)
 					end
 				end
 			end
-			-- FollowUps is indexed from the child quests' prerequisite fields;
-			-- it can still reveal the next quest when this quest's own record
-			-- is unavailable.
-			for _, follow in ipairs(C.FollowUps(id) or {}) do
-				-- FollowUps combines the Codex all-of and any-of indexes. Only
-				-- a child whose mandatory pre names this task is required;
-				-- preAny-only children are route alternatives, not obligations.
-				local followRequired = item.required and hasID(follow.pre, id)
-				local child = add(follow.id, "follow_up", "codex", followRequired)
-				if child then
-					local found = false
-					for _, prev in ipairs(item.followUps) do if prev == follow.id then found = true end end
-					if not found then item.followUps[#item.followUps + 1] = follow.id end
+			-- FollowUps is indexed from the child quests' prerequisite fields.
+			-- Only expand descendants of tasks that are themselves required;
+			-- this avoids pulling in whole optional branches from a breadcrumb.
+			if item.required then
+				for _, follow in ipairs(C.FollowUps(id) or {}) do
+					-- FollowUps combines all-of and any-of links. A child is a
+					-- requirement only when its mandatory pre names this task;
+					-- preAny-only children remain visible optional candidates.
+					local followRequired = hasID(follow.pre, id)
+					local child = add(follow.id, "follow_up", "codex", followRequired)
+					if child then
+						local found = false
+						for _, prev in ipairs(item.followUps) do if prev == follow.id then found = true end end
+						if not found then item.followUps[#item.followUps + 1] = follow.id end
+					end
 				end
 			end
 		end
