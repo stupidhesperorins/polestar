@@ -401,3 +401,112 @@ emit({ status = result.tasks[1].status })
 "#);
 	assert_eq!(out, json!({ "status": "available" }));
 }
+
+
+#[test]
+fn followups_are_required_only_when_their_codex_all_of_pre_names_the_dungeon_task() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 940, title = "Dungeon quest", faction = "A", chain = {} } } end
+D.Quest = function(_, id)
+	if id == 940 then return { id = id, title = "Dungeon quest", faction = "A", chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id)
+	if id == 940 then return { id = id, title = "Dungeon quest", pre = {}, preAny = {} } end
+	if id == 941 then return { id = id, title = "Mandatory follow-up", pre = { 940 }, preAny = {} } end
+	if id == 942 then return { id = id, title = "Alternative follow-up", pre = {}, preAny = { 940 } } end
+end
+C.FollowUps = function(id)
+	if id == 940 then return { C.Quest(941), C.Quest(942) } end
+	return {}
+end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 50, class = "MAGE", race = "Human" } end
+local done = { [940] = true }
+Polestar.Compat.IsQuestCompleted = function(id) return done[id] or false end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local open = assert(Polestar.API.Dungeons.GetTasks("test"))
+local found = {}
+for _, task in ipairs(open.tasks) do found[task.id] = task end
+assert(found[941] and found[941].kind == "follow_up" and found[941].required == true)
+assert(found[942] and found[942].kind == "follow_up" and found[942].required == false)
+assert(open.complete == false, "mandatory follow-up remains part of the dungeon route")
+done[941] = true
+local finished = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(finished.complete == true, "any-only follow-up is informative and does not block")
+emit({ mandatory = found[941].required, optional = found[942].required, open = open.complete, finished = finished.complete })
+"#);
+	assert_eq!(out, json!({ "mandatory": true, "optional": false, "open": false, "finished": true }));
+}
+
+#[test]
+fn older_codex_records_without_preany_remain_usable() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 950, title = "Legacy task", faction = "A", chain = {} } } end
+D.Quest = function(_, id)
+	if id == 950 then return { id = id, title = "Legacy task", faction = "A", chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id) return { id = id, title = "Legacy task", pre = {} } end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 50, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function(id) return id == 950 end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(result.complete == true and result.tasks[1].dataResolved == true,
+	"older Codex records with a pre array and no preAny are valid")
+emit({ complete = result.complete, resolved = result.tasks[1].dataResolved })
+"#);
+	assert_eq!(out, json!({ "complete": true, "resolved": true }));
+}
+
+#[test]
+fn parent_quests_are_required_in_the_log_until_the_child_is_taken() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 960, title = "Child", faction = "A", chain = {} } } end
+D.Quest = function(_, id)
+	if id == 960 then return { id = id, title = "Child", faction = "A", chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id)
+	if id == 960 then return { id = id, title = "Child", pre = {}, preAny = {}, parent = 961 } end
+	if id == 961 then return { id = id, title = "Parent", pre = {}, preAny = {}, start = { npc = { 123 } } } end
+end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 50, class = "MAGE", race = "Human" } end
+local state = "parent-active"
+Polestar.Compat.IsQuestCompleted = function(id) return state == "child-done" and id == 960 or state == "both-done" and (id == 960 or id == 961) or state == "parent-done" and id == 961 end
+Polestar.Compat.IsOnQuest = function(id) return state == "parent-active" and id == 961 or state == "child-active" and id == 960 end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local readyParent = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(readyParent.complete == false, "the child itself is still unfinished")
+state = "child-active"
+local childTaken = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(childTaken.complete == false)
+state = "both-done"
+local completed = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(completed.complete == true, "parent hand-in is resolved once its child is complete")
+state = "parent-done"
+local missed = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(missed.complete == false, "turning in a parent before taking the child must not look complete")
+local statuses = {}
+for _, task in ipairs(missed.tasks) do statuses[task.id] = task.status end
+assert(statuses[960] == "missed_parent")
+emit({ parentActive = readyParent.complete, childActive = childTaken.complete,
+	completed = completed.complete, missed = missed.complete, childStatus = statuses[960] })
+"#);
+	assert_eq!(out, json!({ "parentActive": false, "childActive": false, "completed": true, "missed": false, "childStatus": "missed_parent" }));
+}
