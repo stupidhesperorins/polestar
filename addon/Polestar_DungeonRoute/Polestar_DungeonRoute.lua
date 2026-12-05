@@ -70,6 +70,10 @@ local function refresh()
 		snapshot, message = nil, "角色阵营尚未读取。"
 		return
 	end
+	if DB.faction and DB.faction ~= side then
+		DB.activeKey, DB.finished = nil, nil
+	end
+	DB.faction = side
 	local list, reason = API.Dungeons.List()
 	if not list then
 		snapshot, dungeons = nil, nil
