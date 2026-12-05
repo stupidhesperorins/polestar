@@ -60,8 +60,15 @@ end
 
 local function hasQuestRecord(rec)
 	-- Codex.Quest also returns a name-only placeholder when a record is absent.
-	-- A decoded quest always has both prerequisite arrays, including empty ones.
-	return type(rec) == "table" and type(rec.pre) == "table" and type(rec.preAny) == "table"
+	-- Older packs may predate preAny; a real record still has its pre array.
+	return type(rec) == "table" and type(rec.pre) == "table"
+end
+
+local function hasID(list, id)
+	for _, value in ipairs(list or {}) do
+		if value == id then return true end
+	end
+	return false
 end
 
 local function questState(id, level, minLevel, closedBy)
@@ -290,7 +297,11 @@ function DungeonAPI.GetTasks(key)
 			-- it can still reveal the next quest when this quest's own record
 			-- is unavailable.
 			for _, follow in ipairs(C.FollowUps(id) or {}) do
-				local child = add(follow.id, "follow_up", "codex", item.required)
+				-- FollowUps combines the Codex all-of and any-of indexes. Only
+				-- a child whose mandatory pre names this task is required;
+				-- preAny-only children are route alternatives, not obligations.
+				local followRequired = item.required and hasID(follow.pre, id)
+				local child = add(follow.id, "follow_up", "codex", followRequired)
 				if child then
 					local found = false
 					for _, prev in ipairs(item.followUps) do if prev == follow.id then found = true end end
@@ -303,7 +314,23 @@ function DungeonAPI.GetTasks(key)
 	local allComplete = not hasBlockingUnresolved
 	for _, task in ipairs(tasks) do
 		if task.required then
-			if (task.status ~= "completed" and task.status ~= "superseded") or not task.dataResolved then allComplete = false end
+			local taskResolved
+			if task.kind == "quest_parent" then
+				taskResolved = task.status == "active" or task.status == "ready"
+				if not taskResolved then
+					for _, child in ipairs(tasks) do
+						if hasID(child.parents, task.id)
+							and (child.status == "active" or child.status == "ready"
+								or child.status == "completed" or child.status == "superseded") then
+							taskResolved = true
+							break
+						end
+					end
+				end
+			else
+				taskResolved = task.status == "completed" or task.status == "superseded"
+			end
+			if not taskResolved or not task.dataResolved then allComplete = false end
 			for _, dep in ipairs(task.prerequisites) do
 				local prerequisite = byID[dep]
 				if not prerequisite or (prerequisite.status ~= "completed" and prerequisite.status ~= "superseded") or not prerequisite.dataResolved then
