@@ -95,8 +95,8 @@ function DungeonAPI.GetTasks(key)
 		if not unresolvedSet[label] then
 			unresolvedSet[label] = true
 			unresolved[#unresolved + 1] = label
-			if required then hasBlockingUnresolved = true end
 		end
+		if required then hasBlockingUnresolved = true end
 	end
 
 	local function add(id, kind, source, required)
@@ -118,12 +118,12 @@ function DungeonAPI.GetTasks(key)
 		local q, rec = D.Quest(key, id), C.Quest(id)
 		local fullRecord = hasQuestRecord(rec)
 		if not q and not fullRecord then
-			if required then noteUnresolved(id) end
-			return nil
+			if required then noteUnresolved(id, required) end
+			return nil, "missing"
 		end
 		q = q or { id = id, title = rec.title, level = rec.level, minLevel = rec.minLevel }
 		local who, why = D.QuestFor(q)
-		if why == "class" or why == "race" then return nil end
+		if why == "class" or why == "race" then return nil, "excluded" end
 		if who and not why then
 			local classOK, raceOK = true, true
 			if who.classes and #who.classes > 0 then
@@ -134,10 +134,10 @@ function DungeonAPI.GetTasks(key)
 				raceOK = false
 				for _, v in ipairs(who.races) do if v == player.race then raceOK = true end end
 			end
-			if not classOK or not raceOK then return nil end
+			if not classOK or not raceOK then return nil, "excluded" end
 		end
 		local questFaction = q.faction or (fullRecord and rec.faction)
-		if questFaction and questFaction ~= side then return nil end
+		if questFaction and questFaction ~= side then return nil, "excluded" end
 
 		local item = {
 			id = id, title = q.title or (fullRecord and rec.title) or ("Quest " .. id),
@@ -188,20 +188,20 @@ function DungeonAPI.GetTasks(key)
 					add(child, "dungeon", "chain", item.required)
 				end
 				for _, pre in ipairs(rec.pre or {}) do
-					local dependency = add(pre, "prerequisite", "pre", item.required)
+					local dependency, why = add(pre, "prerequisite", "pre", item.required)
 					if dependency then
 						local found = false
 						for _, prev in ipairs(item.prerequisites) do if prev == pre then found = true end end
 						if not found then item.prerequisites[#item.prerequisites + 1] = pre end
-					elseif item.required then
+					elseif item.required and why ~= "excluded" then
 						noteUnresolved(pre, item.required)
 					end
 				end
 				local anyGroup = {}
 				for _, pre in ipairs(rec.preAny or {}) do
-					add(pre, "prerequisite_option", "preAny", false)
-					anyGroup[#anyGroup + 1] = pre
-					if not byID[pre] then noteUnresolved(pre, false) end
+					local dependency, why = add(pre, "prerequisite_option", "preAny", false)
+					if why ~= "excluded" then anyGroup[#anyGroup + 1] = pre end
+					if not dependency and why ~= "excluded" then noteUnresolved(pre, false) end
 				end
 				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
 				for _, follow in ipairs(C.FollowUps(id) or {}) do
