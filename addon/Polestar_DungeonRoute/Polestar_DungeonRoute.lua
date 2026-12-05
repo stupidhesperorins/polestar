@@ -36,7 +36,7 @@ local function chooseInitial()
 	local level = UnitLevel and UnitLevel("player") or 1
 	local best, bestLevel
 	for _, dungeon in ipairs(dungeons) do
-		local minLevel = dungeon.minLevel or 1
+		local minLevel = dungeon.floor or dungeon.minLevel or 1
 		if hasTasks(dungeon) and minLevel <= level and (not bestLevel or minLevel >= bestLevel) then
 			best, bestLevel = dungeon, minLevel
 		end
@@ -80,7 +80,7 @@ local function refresh()
 	local key = chooseInitial()
 	if not key then
 		snapshot = nil
-		message = DB.finished and "所有副本关联任务均已完成。路线已结束，不再推荐其他任务。"
+		message = DB.finished and "当前路线中的全部副本关联任务均已完成。路线已结束，不再推荐其他任务。"
 			or "当前阵营没有可追踪的副本任务，或副本数据尚未加载。"
 		return
 	end
@@ -97,7 +97,7 @@ local function refresh()
 		local following = nextDungeon(key)
 		if not following then
 			DB.activeKey, DB.finished = nil, true
-			message = "所有副本关联任务均已完成。路线已结束，不再推荐其他任务。"
+			message = "当前路线中的全部副本关联任务均已完成。路线已结束，不再推荐其他任务。"
 			say(message)
 			return
 		end
