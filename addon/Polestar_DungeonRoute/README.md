@@ -5,12 +5,16 @@ and uses only the documented `Polestar.API` surface.
 
 ## Install
 
-1. Install/update Polestar first.
-2. Copy the `Polestar_DungeonRoute` folder into
+1. Use the matching Polestar build from this same branch. The companion
+   requires the new `Polestar.API.Dungeons` API and will not load with an older
+   Polestar release.
+2. Back up the existing `Interface/AddOns/Polestar` folder, then copy this
+   branch's `addon/Polestar` folder into `Interface/AddOns/Polestar`.
+3. Copy the `Polestar_DungeonRoute` folder into
    `World of Warcraft/_retail_/Interface/AddOns/`.
-3. Enable **Polestar Dungeon Route** in the AddOns list.
-4. Log in and type `/pdr` to open the companion's scrollable task panel.
-5. Use `/pdr refresh` to refresh, `/pdr hide` to close the panel, or
+4. Enable **Polestar** and **Polestar Dungeon Route** in the AddOns list.
+5. Log in and type `/pdr` to open the companion's scrollable task panel.
+6. Use `/pdr refresh` to refresh, `/pdr hide` to close the panel, or
    `/pdr reset` to restart route selection for this character.
 
 The companion stores its selection in its own per-character saved variables.
