@@ -108,6 +108,7 @@ end
 local panel, dropdown, scroll, content, summary, rows = nil, nil, nil, nil, nil, {}
 local active = false
 local function createPanel(parts)
+	if panel then return end
 	local F, nav, body, foot = parts.F, parts.nav, parts.body, parts.foot
 	if not (F and nav and body) then return end
 	local W = Polestar.Widgets
@@ -131,10 +132,9 @@ local function createPanel(parts)
 	panel = CreateFrame("Frame", nil, F)
 	panel:SetFrameLevel(F:GetFrameLevel()+8)
 	panel:Hide()
-	if W and W.Fill then W.Fill(panel, "panel", "BACKGROUND", -2)
-	else
-		local bg = panel:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.025,0.035,0.055,0.97)
-	end
+	local bg = panel:CreateTexture(nil,"BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.025,0.035,0.055,0.97)
 	local heading = panel:CreateFontString(nil,"OVERLAY","GameFontNormal")
 	heading:SetPoint("TOPLEFT",panel,"TOPLEFT",14,-12)
 	heading:SetText("仅副本任务路线")
