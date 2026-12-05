@@ -11,6 +11,8 @@
 --       id, same tab, the player's place, done steps and skips kept
 --       (Engine.ReplaceSteps). Refused from inside a Polestar message
 --       handler ("busy"): the GUIDE_CHANGED it fires would call it again.
+--   API.Dungeons.List() -> summaries | nil, reason
+--   API.Dungeons.GetTasks(key) -> snapshot | nil, reason
 
 local ADDON, ns = ...
 
