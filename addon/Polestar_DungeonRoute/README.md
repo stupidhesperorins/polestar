@@ -1,28 +1,53 @@
 # Polestar Dungeon Route
 
-A separate companion addon for dungeon-associated quests. It requires Polestar
-and uses only the documented `Polestar.API` surface.
+A standalone companion addon for dungeon-associated quests. It requires the
+matching Polestar build and uses only the documented `Polestar.API` surface.
 
-## Install
+## Install for in-game testing
 
-1. Use the matching Polestar build from this same branch. The companion
-   requires the new `Polestar.API.Dungeons` API and will not load with an older
-   Polestar release.
-2. Back up the existing `Interface/AddOns/Polestar` folder, then copy this
-   branch's `addon/Polestar` folder into `Interface/AddOns/Polestar`.
-3. Copy the `Polestar_DungeonRoute` folder into
-   `World of Warcraft/_retail_/Interface/AddOns/`.
-4. Enable **Polestar** and **Polestar Dungeon Route** in the AddOns list.
-5. Log in and type `/pdr` to open the companion's scrollable task panel.
-6. Use `/pdr refresh` to refresh, `/pdr hide` to close the panel, or
-   `/pdr reset` to restart route selection for this character.
+1. Download the ZIP for the `feature/dual-mainline-companion-addon` branch.
+2. Back up the existing `World of Warcraft/_retail_/Interface/AddOns/Polestar`
+   folder.
+3. Copy the ZIP's `addon/Polestar` folder into
+   `World of Warcraft/_retail_/Interface/AddOns/`, replacing the existing
+   `Polestar` folder.
+4. Copy the ZIP's `addon/Polestar_DungeonRoute` folder into the same
+   `AddOns` directory.
+5. Keep your existing Codex / dungeon data-pack addons installed and enabled.
+6. Enable **Polestar** and **Polestar Dungeon Route** in the AddOns list,
+   reload the UI, then type `/pdr`.
 
-The companion stores its selection in its own per-character saved variables.
-It does not modify Polestar's guide window or saved variables.
+The companion stores only its route selection in its own per-character saved
+variables. It does not modify Polestar's guide window or saved variables.
 
-## Status
+## Commands
 
-This is an initial in-game-test build. The journal/Codex data packs must be
-installed and enabled. Missing data is reported as unresolved and must never
-be treated as completed. Do not merge the pull request until runtime tests
-and in-game checks on Forever 1.60.1 have passed.
+- `/pdr` — open or close the scrollable dungeon task panel
+- `/pdr refresh` — refresh quest and level state
+- `/pdr hide` — close the panel
+- `/pdr reset` — restart route selection for this character
+
+## In-game test checklist
+
+1. Confirm the selected dungeon matches the character's faction and current
+   level range.
+2. Confirm dungeon quests, mandatory follow-ups, and outdoor prerequisites
+   are visible; class-specific quests should not appear.
+3. Confirm optional chain candidates are labelled as candidates and any-of
+   prerequisites are labelled as alternatives.
+4. Accept a prerequisite or dungeon quest and verify it remains tracked after
+   a level-up.
+5. Complete one task while another required task remains open. The route must
+   stay on the same dungeon.
+6. Complete every required task and prerequisite. Only then should the route
+   advance to the next applicable dungeon.
+7. After the last applicable dungeon is complete, confirm the terminal message
+   appears and no more tasks are recommended.
+
+If the panel reports that dungeon data is unavailable, check that Polestar's
+Dungeons option and the Codex / dungeon data packs are enabled. Missing
+journal or Codex records are shown as unresolved and must never be treated as
+completed.
+
+This is a draft test build. Do not merge the pull request until the automated
+runtime tests and in-game checks on Forever 1.60.1 have passed.
