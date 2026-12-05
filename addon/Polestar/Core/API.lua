@@ -136,7 +136,8 @@ function DungeonAPI.GetTasks(key)
 			return existing
 		end
 
-		local q, rec = D.Quest(key, id), C.Quest(id)
+		local journalQuest, rec = D.Quest(key, id), C.Quest(id)
+		local q = journalQuest
 		local fullRecord = hasQuestRecord(rec)
 		if not q and not fullRecord then
 			if required then noteUnresolved(id, required) end
@@ -170,7 +171,6 @@ function DungeonAPI.GetTasks(key)
 		if (type(taskObjectives) ~= "table" or #taskObjectives == 0) and fullRecord then
 			taskObjectives = rec.objectives
 		end
-		local journalQuest = D.Quest(key, id)
 		local taskStart, taskFinish = journalQuest and q.start or nil, journalQuest and q.finish or nil
 		local startIDs = fullRecord and rec.start or nil
 		local finishIDs = fullRecord and rec["end"] or nil
