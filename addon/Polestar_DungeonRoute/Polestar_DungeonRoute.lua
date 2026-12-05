@@ -151,6 +151,7 @@ local content = CreateFrame("Frame", nil, scroll)
 content:SetSize(500, 1)
 scroll:SetScrollChild(content)
 
+content.rows = content.rows or {}
 local rowCount = 0
 local function clearRows()
 	rowCount = 0
