@@ -166,7 +166,7 @@ function DungeonAPI.GetTasks(key)
 					lines[#lines + 1] = objective.text
 				end
 			end
-			if #lines > 0 then objectiveText = table.concat(lines, "\\n") end
+			if #lines > 0 then objectiveText = table.concat(lines, "\n") end
 		end
 
 		local item = {
