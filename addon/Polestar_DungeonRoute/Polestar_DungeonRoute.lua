@@ -53,9 +53,11 @@ local currentTask
 -- If a chain has not unlocked its next step yet, keep guiding the active
 -- quest rather than skipping its prerequisite.
 local function chooseTask(result)
-	local active
 	for _, task in ipairs(result and result.tasks or {}) do
 		if task.required and (task.status == "unresolved" or task.status == "missed_parent") then return nil end
+	end
+	local active
+	for _, task in ipairs(result and result.tasks or {}) do
 		if task.required and task.dataResolved ~= false then
 			if task.status == "available" then return task end
 			if not active and (task.status == "active" or task.status == "ready") then active = task end
