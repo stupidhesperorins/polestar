@@ -128,7 +128,8 @@ frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:SetScript("OnEvent", function(self, event)
 	dirty = true
 	if event == "PLAYER_LOGIN" and DB.finished then completedNotice = true end
-	if event == "PLAYER_LOGIN" or event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" then
+	if event == "PLAYER_LOGIN" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
+		or event == "QUEST_TURNED_IN" or event == "QUEST_LOG_UPDATE" or event == "PLAYER_LEVEL_UP" then
 		refresh()
 	end
 end)
