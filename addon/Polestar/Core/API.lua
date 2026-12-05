@@ -120,6 +120,9 @@ function DungeonAPI.GetTasks(key)
 				existing.kind = kind
 				existing.source = source
 				queue[#queue + 1] = id
+			elseif existing.kind == "chain_candidate" and kind ~= "chain_candidate" then
+				existing.kind = kind
+				existing.source = source
 			end
 			return existing
 		end
@@ -194,7 +197,7 @@ function DungeonAPI.GetTasks(key)
 			finish = copy(taskFinish),
 			objectives = copy(taskObjectives or {}),
 			objectiveText = objectiveText,
-			prerequisites = {}, prerequisiteAny = {}, followUps = {},
+			prerequisites = {}, prerequisiteAny = {}, parents = {}, followUps = {},
 			dataResolved = fullRecord,
 			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel, q.closedBy or rec.closedBy) or "unresolved",
 		}
@@ -227,8 +230,11 @@ function DungeonAPI.GetTasks(key)
 			local q, rec = D.Quest(key, id), C.Quest(id)
 			-- The journal's explicit chain remains useful even if the Codex
 			-- quest record is missing; keep every known linked quest visible.
+			-- The journal chain is a capped list of prerequisites, breadcrumbs
+			-- and any-of alternatives. Keep its entries visible as candidates;
+			-- Codex pre/preAny below identifies which ones actually block.
 			for _, child in ipairs(q and q.chain or {}) do
-				add(child, "dungeon", "chain", item.required)
+				add(child, "chain_candidate", "journal_chain", false)
 			end
 			if not hasQuestRecord(rec) then
 				if item.required then noteUnresolved("quest-record:" .. id, true) end
@@ -253,6 +259,16 @@ function DungeonAPI.GetTasks(key)
 					if not dependency and why ~= "excluded" then noteUnresolved(pre, false) end
 				end
 				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
+				if type(rec.parent) == "number" then
+					local parent, why = add(rec.parent, "quest_parent", "parent", item.required)
+					if parent then
+						local found = false
+						for _, prev in ipairs(item.parents) do if prev == rec.parent then found = true end end
+						if not found then item.parents[#item.parents + 1] = rec.parent end
+					elseif item.required and why ~= "excluded" then
+						noteUnresolved(rec.parent, true)
+					end
+				end
 			end
 			-- FollowUps is indexed from the child quests' prerequisite fields;
 			-- it can still reveal the next quest when this quest's own record
@@ -294,6 +310,23 @@ function DungeonAPI.GetTasks(key)
 					allComplete = false
 					if task.status ~= "completed" and task.status ~= "active" and task.status ~= "ready" then
 						task.status = "blocked_prerequisite"
+					end
+				end
+			end
+			for _, parentID in ipairs(task.parents) do
+				local parent = byID[parentID]
+				local childTaken = task.status == "active" or task.status == "ready"
+					or task.status == "completed" or task.status == "superseded"
+				local parentInLog = parent and (parent.status == "active" or parent.status == "ready")
+				if not parent then
+					allComplete = false
+					if not childTaken then task.status = "unresolved" end
+				elseif not parentInLog and not childTaken then
+					allComplete = false
+					if parent.status == "completed" or parent.status == "superseded" then
+						task.status = "missed_parent"
+					else
+						task.status = "blocked_parent"
 					end
 				end
 			end
