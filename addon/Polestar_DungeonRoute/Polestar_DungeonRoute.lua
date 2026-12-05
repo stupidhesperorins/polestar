@@ -57,6 +57,7 @@ local function nextDungeon(key)
 end
 
 local function refresh()
+	dirty = false
 	side = playerSide()
 	if not side then
 		snapshot, message = nil, "角色阵营尚未读取。"
@@ -175,14 +176,18 @@ end
 
 local function render()
 	if not panel:IsShown() then return end
-	if dirty or (not snapshot and not DB.finished) then refresh(); dirty = false end
+	if dirty then refresh() end
 	clearRows()
 	if message then
 		summaryText:SetText(message)
+		content:SetHeight(1)
+		scroll:SetVerticalScroll(0)
 		return
 	end
 	if not snapshot then
 		summaryText:SetText("没有可显示的副本任务。")
+		content:SetHeight(1)
+		scroll:SetVerticalScroll(0)
 		return
 	end
 
