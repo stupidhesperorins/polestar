@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Polestar Dungeon Route
+## Notes: Dungeon-only quest tracking for Polestar
+## Dependencies: Polestar
+## SavedVariablesPerCharacter: PolestarDungeonRouteDB
+Polestar_DungeonRoute.lua
