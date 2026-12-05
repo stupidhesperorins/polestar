@@ -42,7 +42,6 @@
 	<Script file="QuestLinks.lua"/>
 	<Script file="Lookup.lua"/>
 	<Script file="Dungeons.lua"/>
-	<Script file="DungeonTasks.lua"/>
 	<Script file="Attunements.lua"/>
 	<Script file="FreeMode.lua"/>
 	<Script file="RouteChoice.lua"/>
