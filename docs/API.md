@@ -193,8 +193,9 @@ journal is unavailable. `GetTasks(key)` returns a detached snapshot:
 `{ dungeon, faction, level, tasks, unresolved, complete }`. Tasks
 identify their origin with `kind` (`dungeon`, `prerequisite`,
 `prerequisite_option`, or `follow_up`) and include quest IDs, titles,
-level requirements, objectives, prerequisite IDs, alternative prerequisite
-groups in `prerequisiteAny`, follow-up IDs, and a `status`
+level requirements, objectives and localized `objectiveText` where the
+journal has it, prerequisite IDs, alternative prerequisite groups in
+`prerequisiteAny`, follow-up IDs, and a `status`
 (`completed`, `active`, `ready`, `available`, `waiting_level`,
 `superseded`, or a blocked/unresolved status). The `required` field
 distinguishes tasks that must be finished from optional choices. Entries in
