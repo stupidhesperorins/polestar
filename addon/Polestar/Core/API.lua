@@ -141,8 +141,18 @@ function DungeonAPI.GetTasks(key)
 		local q = journalQuest
 		local fullRecord = hasQuestRecord(rec)
 		if not q and not fullRecord then
-			if required then noteUnresolved(id, required) end
-			return nil, "missing"
+			noteUnresolved(id, required)
+			local unresolved = {
+				id = id, title = type(rec) == "table" and (rec.title or rec.name) or nil,
+				kind = kind, source = source, required = required and true or false,
+				inside = nil, dataResolved = false, status = "unresolved",
+				chain = {}, closedBy = {}, prerequisites = {}, prerequisiteAny = {},
+				parents = {}, followUps = {}, objectives = {},
+			}
+			unresolved.title = unresolved.title or ("Quest " .. id)
+			byID[id] = unresolved
+			tasks[#tasks + 1] = unresolved
+			return unresolved, "missing"
 		end
 		q = q or { id = id, title = rec.title, level = rec.level, minLevel = rec.minLevel }
 		local who, why = D.QuestFor(q)
