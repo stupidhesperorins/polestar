@@ -189,7 +189,7 @@ function DungeonAPI.GetTasks(key)
 		local id = queue[cursor]
 		cursor = cursor + 1
 		local item = byID[id]
-		if item and (expandedRequired[id] ~= true or (item.required and expandedRequired[id] ~= "required")) then
+		if item and (expandedRequired[id] == nil or (item.required and expandedRequired[id] ~= "required")) then
 			expandedRequired[id] = item.required and "required" or true
 			local q, rec = D.Quest(key, id), C.Quest(id)
 			if not hasQuestRecord(rec) then
@@ -197,6 +197,7 @@ function DungeonAPI.GetTasks(key)
 				item.dataResolved = false
 				item.status = "unresolved"
 			else
+				item.prerequisiteAny = {}
 				for _, child in ipairs(q and q.chain or {}) do
 					add(child, "dungeon", "chain", item.required)
 				end
