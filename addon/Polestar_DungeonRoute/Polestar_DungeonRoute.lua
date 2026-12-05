@@ -55,6 +55,7 @@ local currentTask
 local function chooseTask(result)
 	local active
 	for _, task in ipairs(result and result.tasks or {}) do
+		if task.required and (task.status == "unresolved" or task.status == "missed_parent") then return nil end
 		if task.required and task.dataResolved ~= false then
 			if task.status == "available" then return task end
 			if not active and (task.status == "active" or task.status == "ready") then active = task end
@@ -80,6 +81,7 @@ end
 
 local function refresh()
 	dirty = false
+	currentTask = nil
 	side = playerSide()
 	if not side then snapshot, message = nil, "角色阵营尚未读取。"; return end
 	if DB.faction and DB.faction ~= side then DB.activeKey, DB.finished = nil, nil end
