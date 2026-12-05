@@ -241,6 +241,8 @@ local function render()
 		local level = task.minLevel and (" · 最低等级 " .. task.minLevel)
 			or task.level and (" · 任务等级 " .. task.level) or ""
 		local label = prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. level .. "  (#" .. task.id .. ")"
+		if task.start and task.start.name then label = label .. "\\n接取：" .. task.start.name end
+		if task.finish and task.finish.name then label = label .. "\\n交付：" .. task.finish.name end
 		if type(task.objectiveText) == "string" and task.objectiveText ~= "" then
 			label = label .. "\n目标：" .. task.objectiveText
 		end
