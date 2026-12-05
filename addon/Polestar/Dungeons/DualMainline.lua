@@ -29,7 +29,7 @@ end
 
 local function guideForClass(player)
  local E, G, CQ = ns.Engine, ns.Guides, ns.QoL and ns.QoL.ClassQuests
- if not (G and G.Get and G.List and E and E.GetGuideState) then return nil end
+ if not (G and G.Get and G.List and G.GuideMatches and E and E.GetGuideState) then return nil end
  local tabs = E.GetTabs and E.GetTabs() or {}
  for _, tab in ipairs(tabs) do
   if tab.category == "Class" then
@@ -80,7 +80,7 @@ end
 
 local function dungeonTrack(player)
  local track = { status = "unavailable", title = "Dungeon quests", tasks = {}, choices = {}, remaining = 0 }
- if not (Dungeons.IsEnabled and Dungeons.IsEnabled() and Dungeons.List and Dungeons.PickupPlan) then
+ if not (Dungeons.IsEnabled and Dungeons.IsEnabled() and Dungeons.List and Dungeons.PickupPlan and Dungeons.BestAt and Dungeons.OfferLevel) then
   track.reason = "disabled"
   return track
  end
@@ -88,11 +88,12 @@ local function dungeonTrack(player)
  if not side then track.reason = "faction"; return track end
  local level = player.level or 1
  for _, d in ipairs(Dungeons.List()) do
-  local low, high = d.floor or d.minLevel, d.maxLevel or d.minLevel
+  local low, high = d.floor or d.minLevel, d.maxLevel
   local count = d.quests and d.quests[side] or 0
-  if d.kind == "dungeon" and count > 0 and low and high and level >= low - 2 and level <= high
+  local best = low and math.max(Dungeons.BestAt(d.key) or low, low) or nil
+  if d.kind == "dungeon" and count > 0 and low and best and level >= best and (not high or level <= high)
    and not (Dungeons.EnemyCapital and Dungeons.EnemyCapital(d.key, side)) then
-   local plan, reason = Dungeons.PickupPlan(d.key)
+   local plan, reason = Dungeons.PickupPlan(d.key, true)
    if plan then
     local tasks = {}
     for _, t in ipairs(plan.take or {}) do
@@ -113,7 +114,7 @@ local function dungeonTrack(player)
       if ok and type(value) == "number" then distance = value end
      end
      track.choices[#track.choices + 1] = {
-      key = d.key, title = d.name, level = low, maxLevel = high,
+      key = d.key, title = d.name, level = best, maxLevel = high,
       tasks = tasks, remaining = #tasks, distance = distance,
       waiting = #(plan.waiting or {}),
      }
