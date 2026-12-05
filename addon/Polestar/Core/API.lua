@@ -196,11 +196,13 @@ function DungeonAPI.GetTasks(key)
 			if #lines > 0 then objectiveText = table.concat(lines, "\n") end
 		end
 
+		local inside
+		if journalQuest then inside = q.inside and true or false end
 		local item = {
 			id = id, title = q.title or (fullRecord and rec.title) or ("Quest " .. id),
 			level = q.level or (fullRecord and rec.level),
 			minLevel = q.minLevel or (fullRecord and rec.minLevel),
-			faction = questFaction, inside = q.inside and true or false,
+			faction = questFaction, inside = inside,
 			kind = kind, source = source, required = required and true or false,
 			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or (fullRecord and rec.closedBy) or {}),
 			start = copy(taskStart),
