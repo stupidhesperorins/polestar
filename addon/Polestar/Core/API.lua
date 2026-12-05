@@ -150,6 +150,10 @@ function DungeonAPI.GetTasks(key)
 		-- The journal page can retain a class list even when an older Codex
 		-- pack only has a name placeholder and cannot answer QuestFor.
 		if type(q.classes) == "table" and #q.classes > 0 then
+			if not player.class then
+				noteUnresolved("player-class-unavailable", required)
+				return nil, "unresolved"
+			end
 			local allowed = false
 			for _, class in ipairs(q.classes) do if class == player.class then allowed = true end end
 			if not allowed then return nil, "excluded" end
@@ -157,10 +161,18 @@ function DungeonAPI.GetTasks(key)
 		if who and not why then
 			local classOK, raceOK = true, true
 			if who.classes and #who.classes > 0 then
+				if not player.class then
+					noteUnresolved("player-class-unavailable", required)
+					return nil, "unresolved"
+				end
 				classOK = false
 				for _, v in ipairs(who.classes) do if v == player.class then classOK = true end end
 			end
 			if who.races and #who.races > 0 then
+				if not player.race then
+					noteUnresolved("player-race-unavailable", required)
+					return nil, "unresolved"
+				end
 				raceOK = false
 				for _, v in ipairs(who.races) do if v == player.race then raceOK = true end end
 			end
