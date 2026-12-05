@@ -207,7 +207,7 @@ function DungeonAPI.GetTasks(key)
 			finish = copy(taskFinish),
 			startIDs = copy(startIDs),
 			finishIDs = copy(finishIDs),
-			objectives = copy(taskObjectives or {}),
+			objectives = copy(objectiveQuest.objectives or {}),
 			objectiveText = objectiveText,
 			prerequisites = {}, prerequisiteAny = {}, parents = {}, followUps = {},
 			dataResolved = fullRecord,
