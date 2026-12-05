@@ -320,7 +320,8 @@ function DungeonAPI.GetTasks(key)
 			group.satisfied = satisfied
 			if not satisfied then
 				allComplete = false
-				if task.status == "available" then task.status = "blocked_prerequisite" end end
+				if task.status == "available" then task.status = "blocked_prerequisite" end
+			end
 		end
 	end
 
