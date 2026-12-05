@@ -1,137 +1,259 @@
 local ADDON = ...
 local API = Polestar and Polestar.API
-if not (API and API.version == 1 and API.Dungeons and API.Dungeons.GetTasks) then
-	return
-end
+if not (API and API.version == 1 and API.Dungeons and API.Dungeons.GetTasks) then return end
 
 PolestarDungeonRouteDB = PolestarDungeonRouteDB or {}
 local DB = PolestarDungeonRouteDB
-local frame = CreateFrame("Frame")
-local snapshot, dungeons
+local events = CreateFrame("Frame")
+local snapshot, dungeons, message
 local dirty = true
-local completedNotice = false
+local side
 
-local function say(message)
+local function say(text)
 	if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-		DEFAULT_CHAT_FRAME:AddMessage("|cff70c0ffPolestar Dungeon Route:|r " .. tostring(message))
+		DEFAULT_CHAT_FRAME:AddMessage("|cff70c0ffPolestar Dungeon Route:|r " .. tostring(text))
 	end
+end
+
+local function playerSide()
+	local faction = UnitFactionGroup and UnitFactionGroup("player")
+	return faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
+end
+
+local function hasTasks(dungeon)
+	return side and dungeon and dungeon.quests and (dungeon.quests[side] or 0) > 0
 end
 
 local function chooseInitial()
 	if DB.finished then return nil end
-	if DB.activeKey then return DB.activeKey end
-	if not dungeons or #dungeons == 0 then return nil end
+	if DB.activeKey then
+		for _, dungeon in ipairs(dungeons or {}) do
+			if dungeon.key == DB.activeKey and hasTasks(dungeon) then return DB.activeKey end
+		end
+		DB.activeKey = nil
+	end
+	if not dungeons then return nil end
 	local level = UnitLevel and UnitLevel("player") or 1
 	for _, dungeon in ipairs(dungeons) do
-		if dungeon.quests and ((dungeon.quests.A or 0) + (dungeon.quests.H or 0)) > 0
-			and (not dungeon.minLevel or dungeon.minLevel <= level) then
+		if hasTasks(dungeon) and (not dungeon.minLevel or dungeon.minLevel <= level) then
 			DB.activeKey = dungeon.key
 			return DB.activeKey
 		end
 	end
 	for _, dungeon in ipairs(dungeons) do
-		if dungeon.quests and ((dungeon.quests.A or 0) + (dungeon.quests.H or 0)) > 0 then
+		if hasTasks(dungeon) then
 			DB.activeKey = dungeon.key
 			return DB.activeKey
 		end
+	end
+end
+
+local function nextDungeon(key)
+	local passed = false
+	for _, dungeon in ipairs(dungeons or {}) do
+		if passed and hasTasks(dungeon) then return dungeon end
+		if dungeon.key == key then passed = true end
 	end
 end
 
 local function refresh()
+	side = playerSide()
+	if not side then
+		snapshot, message = nil, "角色阵营尚未读取。"
+		return
+	end
 	local list, reason = API.Dungeons.List()
 	if not list then
 		snapshot, dungeons = nil, nil
-		say("副本数据暂不可用：" .. tostring(reason))
+		message = "副本数据暂不可用：" .. tostring(reason)
 		return
 	end
 	dungeons = list
 	local key = chooseInitial()
-	if not key then snapshot = nil; return end
+	if not key then
+		snapshot = nil
+		message = DB.finished and "所有副本关联任务均已完成。路线已结束，不再推荐其他任务。"
+			or "当前阵营没有可追踪的副本任务，或副本数据尚未加载。"
+		return
+	end
 	local result, why = API.Dungeons.GetTasks(key)
 	if not result then
 		snapshot = nil
-		say("无法读取当前副本任务：" .. tostring(why))
+		message = "无法读取当前副本任务：" .. tostring(why)
 		return
 	end
-	snapshot = result
-	if result.complete then
-		local nextDungeon
-		local passed = false
-		for _, dungeon in ipairs(dungeons) do
-			if passed and dungeon.quests and ((dungeon.quests.A or 0) + (dungeon.quests.H or 0)) > 0 then
-				nextDungeon = dungeon
-				break
-			end
-			if dungeon.key == key then passed = true end
+	snapshot, message = result, nil
+	if not result.complete then return end
+
+	local following = nextDungeon(key)
+	if following then
+		local nextSnapshot, nextWhy = API.Dungeons.GetTasks(following.key)
+		if not nextSnapshot then
+			message = "当前副本已完成，但下一个副本数据暂不可用：" .. tostring(nextWhy)
+			return
 		end
-		if nextDungeon then
-			DB.activeKey = nextDungeon.key
-			snapshot = API.Dungeons.GetTasks(DB.activeKey)
-			say("已完成 " .. result.dungeon.name .. " 的全部关联任务，切换到 " .. nextDungeon.name)
-		else
-			DB.finished = true
-			DB.activeKey = nil
-			if not completedNotice then say("所有副本关联任务均已完成。副本路线已结束，不再推荐其他任务。") end
-			completedNotice = true
-			snapshot = result
+		DB.activeKey = following.key
+		snapshot = nextSnapshot
+		say("已完成 " .. result.dungeon.name .. " 的全部关联任务，现进入 " .. following.name .. " 的任务清单。")
+	else
+		DB.activeKey, DB.finished = nil, true
+		message = "所有副本关联任务均已完成。路线已结束，不再推荐其他任务。"
+		say(message)
+	end
+end
+
+local statusText = {
+	completed = "已完成",
+	active = "已接取",
+	ready = "可交付",
+	available = "可接取",
+	waiting_level = "等级不足，等待等级",
+	blocked_prerequisite = "等待前置",
+	blocked_requirement = "条件未满足",
+	unresolved = "数据待确认",
+	superseded = "已被互斥任务关闭",
+}
+
+local panel = CreateFrame("Frame", "PolestarDungeonRoutePanel", UIParent)
+panel:SetSize(560, 570)
+panel:SetPoint("CENTER")
+panel:SetFrameStrata("DIALOG")
+panel:SetMovable(true)
+panel:EnableMouse(true)
+panel:RegisterForDrag("LeftButton")
+panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
+panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+panel:Hide()
+
+local background = panel:CreateTexture(nil, "BACKGROUND")
+background:SetAllPoints()
+background:SetColorTexture(0.025, 0.035, 0.055, 0.96)
+
+local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+title:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -16)
+title:SetText("Polestar · 副本任务路线")
+
+local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
+close:SetScript("OnClick", function() panel:Hide() end)
+
+local summaryText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+summaryText:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -48)
+summaryText:SetWidth(520)
+summaryText:SetJustifyH("LEFT")
+
+local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -82)
+scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -34, 18)
+
+local content = CreateFrame("Frame", nil, scroll)
+content:SetSize(500, 1)
+scroll:SetScrollChild(content)
+
+local function clearRows()
+	if content.rows then
+		for _, row in ipairs(content.rows) do row:Hide(); row:SetText("") end
+	end
+	content.rows = {}
+end
+
+local function render()
+	if not panel:IsShown() then return end
+	if dirty or (not snapshot and not DB.finished) then refresh(); dirty = false end
+	clearRows()
+	if message then
+		summaryText:SetText(message)
+		return
+	end
+	if not snapshot then
+		summaryText:SetText("没有可显示的副本任务。")
+		return
+	end
+
+	local count, requiredDone, requiredTotal = 0, 0, 0
+	for _, task in ipairs(snapshot.tasks or {}) do
+		count = count + 1
+		if task.required ~= false then
+			requiredTotal = requiredTotal + 1
+			if task.status == "completed" or task.status == "superseded" then requiredDone = requiredDone + 1 end
 		end
 	end
-	dirty = false
-end
+	summaryText:SetText(string.format("%s   等级 %s   进度 %d/%d（任务条目 %d）",
+		snapshot.dungeon.name or "副本", tostring(snapshot.level or "?"),
+		requiredDone, requiredTotal, count))
 
-local function statusLabel(status)
-	local labels = {
-		completed = "已完成", active = "已接取", ready = "可交付",
-		available = "可接取", waiting_level = "等级不足，等待等级",
-		blocked_prerequisite = "等待前置任务", unresolved = "数据未解析",
-	}
-	return labels[status] or tostring(status)
-end
-
-local function show()
-	if dirty or not snapshot then refresh() end
-	if not snapshot then say("当前没有可显示的副本任务。"); return end
-	say("当前副本：" .. snapshot.dungeon.name .. "；角色等级：" .. tostring(snapshot.level))
+	local y = -4
 	for _, task in ipairs(snapshot.tasks or {}) do
-		local prefix = task.kind == "prerequisite" and "[野外前置] " or task.kind == "follow_up" and "[后续] " or ""
-		say(prefix .. task.title .. "（" .. task.id .. "）— " .. statusLabel(task.status))
+		local row = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
+		row:SetWidth(490)
+		row:SetJustifyH("LEFT")
+		row:SetWordWrap(true)
+		local prefix = ""
+		if task.kind == "prerequisite" then prefix = "[野外前置] "
+		elseif task.kind == "follow_up" then prefix = "[后续任务] " end
+		if task.required == false then
+			prefix = prefix .. (task.selectedAlternative and "[任选·当前路线] " or "[任选其一] ")
+		end
+		local state = statusText[task.status] or tostring(task.status or "未知")
+		row:SetText(prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. "  (#" .. task.id .. ")")
+		content.rows[#content.rows + 1] = row
+		y = y - 23
 	end
 	if #(snapshot.unresolved or {}) > 0 then
-		say("有未解析任务数据：" .. table.concat(snapshot.unresolved, ", ") .. "；不会将其视为完成。")
+		y = y - 10
+		local row = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
+		row:SetWidth(490)
+		row:SetJustifyH("LEFT")
+		row:SetWordWrap(true)
+		row:SetText("数据未解析（不会按完成处理）： " .. table.concat(snapshot.unresolved, ", "))
+		content.rows[#content.rows + 1] = row
+		y = y - 40
 	end
-	if snapshot.complete then say("本副本任务全部完成。") end
+	content:SetHeight(math.max(1, -y))
 end
 
 SLASH_POLESTARDUNGEONROUTE1 = "/pdr"
-SlashCmdList.POLESTARDUNGEONROUTE = function(message)
-	message = (message or ""):lower()
-	if message == "reset" then
+SlashCmdList.POLESTARDUNGEONROUTE = function(command)
+	command = (command or ""):lower()
+	if command == "reset" then
 		DB.activeKey, DB.finished = nil, nil
-		completedNotice = false
 		dirty = true
-		say("已重置副本路线。")
-	elseif message == "refresh" then
+		refresh()
+		panel:Show()
+		render()
+		say("路线选择已重置。")
+	elseif command == "refresh" then
 		dirty = true
-		show()
+		refresh()
+		if panel:IsShown() then render() end
+	elseif command == "hide" then
+		panel:Hide()
+	elseif panel:IsShown() then
+		panel:Hide()
 	else
-		show()
+		dirty = true
+		panel:Show()
+		render()
 	end
 end
 
-frame:RegisterEvent("PLAYER_LOGIN")
-frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-frame:RegisterEvent("QUEST_ACCEPTED")
-frame:RegisterEvent("QUEST_REMOVED")
-frame:RegisterEvent("QUEST_TURNED_IN")
-frame:RegisterEvent("QUEST_LOG_UPDATE")
-frame:RegisterEvent("PLAYER_LEVEL_UP")
-frame:SetScript("OnEvent", function(self, event)
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("QUEST_ACCEPTED")
+events:RegisterEvent("QUEST_REMOVED")
+events:RegisterEvent("QUEST_TURNED_IN")
+events:RegisterEvent("QUEST_LOG_UPDATE")
+events:RegisterEvent("PLAYER_LEVEL_UP")
+events:SetScript("OnEvent", function(self, event)
 	dirty = true
-	if event == "PLAYER_LOGIN" and DB.finished then completedNotice = true end
 	if event == "PLAYER_LOGIN" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
-		or event == "QUEST_TURNED_IN" or event == "QUEST_LOG_UPDATE" or event == "PLAYER_LEVEL_UP" then
+		or event == "QUEST_TURNED_IN" or event == "QUEST_LOG_UPDATE" or event == "PLAYER_LEVEL_UP"
+		or event == "PLAYER_ENTERING_WORLD" then
 		refresh()
+		if panel:IsShown() then render() end
 	end
 end)
 
-say("已加载。输入 /pdr 查看副本任务，/pdr reset 重置路线。")
+say("已加载。输入 /pdr 打开副本任务面板，/pdr refresh 刷新，/pdr reset 重置路线。")
