@@ -29,6 +29,8 @@ E.GetTabs = function() return { { category = "Class", guideId = "test-mage-chain
 E.GetGuideState = function() return "started" end
 local D = Polestar.Dungeons
 D.IsEnabled = function() return true end
+D.BestAt = function() return 28 end
+D.OfferLevel = function(q) return q.level or 28 end
 D.List = function()
  if NO_DUNGEON then return {} end
  return {
