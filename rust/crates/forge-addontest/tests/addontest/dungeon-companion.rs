@@ -159,6 +159,8 @@ local first = { dungeon = { name = "First" }, faction = "Alliance", level = 35, 
 		{ id = 901, title = "First task", kind = "dungeon", required = true, status = "completed" },
 		{ id = 902, title = "Follow-up still open", kind = "follow_up", required = true, status = "available" },
 	}, unresolved = {} }
+local alreadyDone = { dungeon = { name = "Already done" }, faction = "Alliance", level = 35, complete = true,
+	tasks = { { id = 904, title = "Previously finished task", kind = "dungeon", required = true, status = "completed" } }, unresolved = {} }
 local second = { dungeon = { name = "Second" }, faction = "Alliance", level = 35, complete = false,
 	tasks = { { id = 903, title = "Second task", kind = "dungeon", required = true, status = "available" } }, unresolved = {} }
 Polestar.API.Dungeons.List = function() return summaries end
@@ -166,6 +168,7 @@ local calls = {}
 Polestar.API.Dungeons.GetTasks = function(key)
 	calls[key] = (calls[key] or 0) + 1
 	if key == "first" then return first end
+	if key == "already-done" then return alreadyDone end
 	if key == "second" then return second end
 	return nil, "unknown"
 end
@@ -174,7 +177,8 @@ assert(PolestarDungeonRouteDB.activeKey == "first", "start at first Alliance dun
 assert(calls.second == nil and calls["horde-only"] == nil, "do not skip incomplete work or enter the other faction")
 first.complete = true
 stub.fire("QUEST_TURNED_IN")
-assert(PolestarDungeonRouteDB.activeKey == "second", "advance only when the whole snapshot is complete")
+assert(PolestarDungeonRouteDB.activeKey == "second", "advance through already-completed next dungeons to the next unfinished one")
+assert(calls["already-done"] == 1, "check a previously completed dungeon before leaving it out of the route")
 second.complete = true
 stub.fire("QUEST_TURNED_IN")
 assert(PolestarDungeonRouteDB.finished == true and PolestarDungeonRouteDB.activeKey == nil,
@@ -183,12 +187,12 @@ local count = calls.second
 stub.fire("QUEST_LOG_UPDATE")
 assert(calls.second == count, "terminal route must stay stopped")
 emit({ active = PolestarDungeonRouteDB.activeKey or "none", finished = PolestarDungeonRouteDB.finished,
-	firstCalls = calls.first, secondCalls = calls.second })
+	firstCalls = calls.first, alreadyDoneCalls = calls["already-done"], secondCalls = calls.second })
 "#.into(),
 		..Default::default()
 	})
 	.remove(0);
-	assert_eq!(out, json!({ "active": "none", "finished": true, "firstCalls": 3, "secondCalls": 2 }));
+	assert_eq!(out, json!({ "active": "none", "finished": true, "firstCalls": 3, "alreadyDoneCalls": 1, "secondCalls": 2 }));
 }
 
 
