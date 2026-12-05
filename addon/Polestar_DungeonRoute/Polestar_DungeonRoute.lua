@@ -247,10 +247,14 @@ local function createPanel(parts)
 	end
 end
 
-if GF and GF.Bind then
-	GF.Bind(function(parts)
-		if not parts.F then return end
-		createPanel(parts)
+if GF and GF.Bind and Polestar.OnInit then
+	-- GuideFrame builds during Polestar's init callback. Register after that
+	-- callback so the live frame parts exist when Bind first runs.
+	Polestar.OnInit(function()
+		GF.Bind(function(parts)
+			if not parts.F then return end
+			createPanel(parts)
+		end)
 	end)
 end
 
