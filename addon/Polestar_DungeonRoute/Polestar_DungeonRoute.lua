@@ -18,6 +18,7 @@ local function say(message)
 end
 
 local function chooseInitial()
+	if DB.finished then return nil end
 	if DB.activeKey then return DB.activeKey end
 	if not dungeons or #dungeons == 0 then return nil end
 	local level = UnitLevel and UnitLevel("player") or 1
@@ -124,7 +125,7 @@ frame:RegisterEvent("QUEST_REMOVED")
 frame:RegisterEvent("QUEST_TURNED_IN")
 frame:RegisterEvent("QUEST_LOG_UPDATE")
 frame:RegisterEvent("PLAYER_LEVEL_UP")
-frame:SetScript("OnEvent", function()
+frame:SetScript("OnEvent", function(self, event)
 	dirty = true
 	if event == "PLAYER_LOGIN" then
 		if DB.finished then completedNotice = true end
