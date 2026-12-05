@@ -58,6 +58,20 @@ local function counts(key)
 	for _, v in ipairs(q) do n[questState(v.id)] = n[questState(v.id)] + 1 end
 	return n
 end
+local function suggestedDungeon(list)
+	local level = tonumber(player().level) or 1
+	local best, distance
+	for _, d in ipairs(list) do
+		if d.kind == "dungeon" then
+			local lo, hi = d.minLevel or 1, d.maxLevel or d.minLevel or 1
+			local gap = level < lo and lo - level or level > hi and level - hi or 0
+			if not best or gap < distance or (gap == distance and (d.minLevel or 1) < (best.minLevel or 1)) then
+				best, distance = d, gap
+			end
+		end
+	end
+	return best and best.key
+end
 local function makeRow(parent, i)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetHeight(34)
@@ -119,7 +133,7 @@ function DT.Nav()
 				count = c.total }
 		end
 	end
-	if not selected and out[1] then selected = out[1].key end
+	if not selected then selected = suggestedDungeon(Dg.List()) end
 	return out, selected
 end
 function DT.SetSelected(key) selected = key; DT.Render() end
@@ -151,6 +165,7 @@ function DT.Render()
 		p.faction or L["Faction unknown"],
 		string.format(L["%d quests"], c.total)))
 	local lines = {
+		(c.total > 0 and c.done == c.total) and "该副本关联任务已全部完成。副本任务模式已停止自动推进。" or "当前副本尚有任务未完成；完成前不会自动切换到其他副本。",
 		string.format(L["Completed: %d"], c.done),
 		string.format(L["In progress: %d"], c.active),
 		string.format(L["Ready to turn in: %d"], c.turnin),
