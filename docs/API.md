@@ -201,11 +201,16 @@ Tasks identify their origin with `kind`:
   independently marks it as required
 - `quest_parent`: a quest that must be in the quest log before its child can
   be accepted
-- `follow_up`: a quest whose Codex prerequisite data names a tracked quest
+- `follow_up`: a quest whose Codex prerequisite data names a tracked quest;
+  it is required only when the tracked quest appears in the child's all-of
+  `pre` list. A child that names it only in `preAny` is a visible optional
+  follow-up candidate
 
-Each task includes its quest ID, title, level requirements, pickup/turn-in
-locations when known, objectives and localized `objectiveText` when
-available, dependency IDs, `required`, `dataResolved`, and `status`.
+Each task includes its quest ID, title, level requirements, normalized
+pickup/turn-in places in `start` and `finish` when the journal provides
+them, and raw Codex giver/ender IDs in `startIDs` and `finishIDs` when
+available. It also includes objectives and localized `objectiveText`,
+dependency IDs, `required`, `dataResolved`, and `status`.
 The `status` can be `completed`, `active`, `ready`, `available`,
 `waiting_level`, `blocked_prerequisite`, `blocked_parent`,
 `missed_parent`, `unresolved`, or `superseded`.
@@ -219,9 +224,9 @@ blocking relationships:
 - Every ID in `prerequisites` must be completed.
 - Each group in `prerequisiteAny` is an OR group: one member must be
   completed. Alternatives are not an AND list.
-- Each ID in `parents` must be in the quest log (`active` or `ready`)
-  before the child is taken. Once the child is already active, ready, or
-  completed, the parent no longer needs to remain in the log.
+- Where a Codex record exposes `parent`, that parent must be in the quest log
+  (`active` or `ready`) before the child is taken. Once the child is already
+  active, ready, or completed, the parent no longer needs to remain in the log.
 - A `closedBy` alternative that was accepted or completed marks the original
   task `superseded`; a superseded task is resolved, but does not by itself
   satisfy an unrelated any-of prerequisite group.
