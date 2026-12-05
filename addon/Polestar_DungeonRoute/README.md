@@ -9,9 +9,9 @@ and uses only the documented `Polestar.API` surface.
 2. Copy the `Polestar_DungeonRoute` folder into
    `World of Warcraft/_retail_/Interface/AddOns/`.
 3. Enable **Polestar Dungeon Route** in the AddOns list.
-4. Log in and type `/pdr` to print the current dungeon's task list.
-5. Type `/pdr refresh` to refresh manually, or `/pdr reset` to restart
-   the route selection for this character.
+4. Log in and type `/pdr` to open the companion's scrollable task panel.
+5. Use `/pdr refresh` to refresh, `/pdr hide` to close the panel, or
+   `/pdr reset` to restart route selection for this character.
 
 The companion stores its selection in its own per-character saved variables.
 It does not modify Polestar's guide window or saved variables.
