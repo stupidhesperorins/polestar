@@ -297,14 +297,15 @@ function DungeonAPI.GetTasks(key)
 						item.status = "unresolved"
 					end
 				end
-				if type(rec.parent) == "number" then
-					local parent, why = add(rec.parent, "quest_parent", "parent", item.required)
+				local parentID = tonumber(rec.parent)
+				if parentID and parentID > 0 then
+					local parent, why = add(parentID, "quest_parent", "parent", item.required)
 					if parent then
 						local found = false
-						for _, prev in ipairs(item.parents) do if prev == rec.parent then found = true end end
-						if not found then item.parents[#item.parents + 1] = rec.parent end
+						for _, prev in ipairs(item.parents) do if prev == parentID then found = true end end
+						if not found then item.parents[#item.parents + 1] = parentID end
 					elseif item.required then
-						noteUnresolved(why == "excluded" and ("excluded-parent:" .. rec.parent) or rec.parent, true)
+						noteUnresolved(why == "excluded" and ("excluded-parent:" .. parentID) or parentID, true)
 						if item.status ~= "active" and item.status ~= "ready" and item.status ~= "completed" then
 							item.status = "unresolved"
 						end
