@@ -36,13 +36,17 @@ state automatically.
   dungeons with tasks for the character's detected faction.
 - Selecting a dungeon manually recalculates its progress from the current
   quest log, completion history, mandatory prerequisites and follow-ups.
-- Navigation advances within the selected dungeon: after a required quest is
-  accepted, the next required quest that is currently available becomes the
-  target. The panel marks that row as **当前导航**.
-- A newly available task inside the dungeon points to that same dungeon's
-  entrance; a task with a mapped outdoor giver points to that giver. A chain
-  step whose prerequisites are not complete is not skipped; the active task
-  remains the target until the next step unlocks.
+- Navigation follows the required quest chain before unrelated tasks. An
+  accepted outdoor task remains the target while its linked next step is
+  blocked. As soon as that chain unlocks its next required step, navigation
+  moves forward; if the unlocked step is marked as inside the dungeon, the
+  target becomes that dungeon's entrance immediately.
+- Unrelated available quests do not interrupt an active chain. If no chain
+  successor is unlocked, the active task remains the target. When there is no
+  active task, the route selects a required task that is currently available.
+- A task with a mapped outdoor giver points to that giver; an inside-dungeon
+  task points to the selected dungeon's entrance. The panel marks the chosen
+  row as **当前导航**.
 - The selected dungeon never changes while any required task in it remains
   unfinished or unresolved. Only after all required tasks are complete does
   the route advance to the next applicable dungeon. Optional any-of alternatives
