@@ -209,6 +209,8 @@ function DungeonAPI.GetTasks(key)
 			if #lines > 0 then objectiveText = table.concat(lines, "\n") end
 		end
 
+		local closedBy = q.closedBy
+		if (type(closedBy) ~= "table" or #closedBy == 0) and fullRecord then closedBy = rec.closedBy end
 		local inside
 		if journalQuest then inside = q.inside and true or false end
 		local item = {
@@ -217,7 +219,7 @@ function DungeonAPI.GetTasks(key)
 			minLevel = q.minLevel or (fullRecord and rec.minLevel),
 			faction = questFaction, inside = inside,
 			kind = kind, source = source, required = required and true or false,
-			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or (fullRecord and rec.closedBy) or {}),
+			chain = copy(q.chain or {}), closedBy = copy(closedBy or {}),
 			start = copy(taskStart),
 			finish = copy(taskFinish),
 			startIDs = copy(startIDs),
@@ -226,7 +228,7 @@ function DungeonAPI.GetTasks(key)
 			objectiveText = objectiveText,
 			prerequisites = {}, prerequisiteAny = {}, parents = {}, followUps = {},
 			dataResolved = fullRecord,
-			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel, q.closedBy or rec.closedBy) or "unresolved",
+			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel, closedBy) or "unresolved",
 		}
 		byID[id] = item
 		tasks[#tasks + 1] = item
