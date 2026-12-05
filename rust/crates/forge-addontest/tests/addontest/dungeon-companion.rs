@@ -151,6 +151,7 @@ UnitFactionGroup = function() return "Alliance" end
 UnitLevel = function() return 25 end
 local summaries = {
 	{ key = "first", name = "First", minLevel = 20, quests = { A = 1, H = 0 } },
+	{ key = "already-done", name = "Already done", minLevel = 25, quests = { A = 1, H = 0 } },
 	{ key = "second", name = "Second", minLevel = 30, quests = { A = 1, H = 0 } },
 	{ key = "horde-only", name = "Horde only", minLevel = 20, quests = { A = 0, H = 1 } },
 }
