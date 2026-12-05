@@ -66,9 +66,6 @@ local function makeRow(parent, i)
 	b.Text:SetPoint("LEFT", b, "LEFT", 8, 0)
 	b.Count = W.Text(b, "small", "textMuted")
 	b.Count:SetPoint("RIGHT", b, "RIGHT", -8, 0)
-	b.Selected = W.Tex(b, "ARTWORK", "row-selected")
-	b.Selected:SetAllPoints(b)
-	b.Selected:Hide()
 	b:SetScript("OnClick", function(self)
 		selected = self.psKey
 		DT.Render()
@@ -127,7 +124,7 @@ function DT.Nav()
 		if d.kind == "dungeon" then
 			local c = counts(d.key)
 			out[#out + 1] = { key = d.key, label = d.name, icon = "icon-dungeon",
-				count = c.done .. "/" .. c.total }
+				count = tostring(c.done) .. "/" .. tostring(c.total) }
 		end
 	end
 	if not selected and out[1] then selected = out[1].key end
