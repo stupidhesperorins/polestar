@@ -98,3 +98,37 @@ emit({ count = #result.tasks, complete = result.complete,
 "#);
 	assert_eq!(out, json!({ "count": 2, "complete": false, "mandatory": true, "any": true }));
 }
+
+
+#[test]
+fn missing_mandatory_prerequisites_remain_visible_as_unresolved_rows() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 630, title = "Dungeon task", faction = "A", chain = {} } } end
+D.Quest = function(_, id)
+	if id == 630 then return { id = id, title = "Dungeon task", faction = "A", chain = {} } end
+	return nil
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id)
+	if id == 630 then return { id = id, title = "Dungeon task", pre = { 631 }, preAny = {} } end
+	return nil
+end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 50, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function(id) return id == 630 end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+local found
+for _, task in ipairs(result.tasks) do if task.id == 631 then found = task end end
+assert(found and found.status == "unresolved" and found.required == true,
+	"an unavailable mandatory prerequisite should be visible, not just an opaque warning")
+assert(result.complete == false)
+emit({ count = #result.tasks, complete = result.complete, missingTitle = found.title, unresolvedCount = #result.unresolved })
+"#);
+	assert_eq!(out, json!({ "count": 2, "complete": false, "missingTitle": "Quest 631", "unresolvedCount": 1 }));
+}
