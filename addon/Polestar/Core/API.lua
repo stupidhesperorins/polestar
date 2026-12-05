@@ -62,12 +62,18 @@ local function hasQuestRecord(rec)
 	return type(rec) == "table" and type(rec.pre) == "table" and type(rec.preAny) == "table"
 end
 
-local function questState(id, level, minLevel)
+local function questState(id, level, minLevel, closedBy)
 	local C = ns.Compat
 	if C.IsQuestCompleted and C.IsQuestCompleted(id) then return "completed" end
 	if C.IsOnQuest and C.IsOnQuest(id) then
 		if C.IsQuestReadyForTurnIn and C.IsQuestReadyForTurnIn(id) then return "ready" end
 		return "active"
+	end
+	for _, closingQuest in ipairs(closedBy or {}) do
+		if (C.IsQuestCompleted and C.IsQuestCompleted(closingQuest))
+			or (C.IsOnQuest and C.IsOnQuest(closingQuest)) then
+			return "superseded"
+		end
 	end
 	local player = C.GetPlayerInfo and C.GetPlayerInfo()
 	local required = minLevel or level
@@ -150,7 +156,7 @@ function DungeonAPI.GetTasks(key)
 			objectives = copy(q.objectives or {}),
 			prerequisites = {}, prerequisiteAny = {}, followUps = {},
 			dataResolved = fullRecord,
-			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel) or "unresolved",
+			status = fullRecord and questState(id, q.level or rec.level, q.minLevel or rec.minLevel, q.closedBy or rec.closedBy) or "unresolved",
 		}
 		byID[id] = item
 		tasks[#tasks + 1] = item
@@ -219,10 +225,10 @@ function DungeonAPI.GetTasks(key)
 	local allComplete = not hasBlockingUnresolved
 	for _, task in ipairs(tasks) do
 		if task.required then
-			if task.status ~= "completed" or not task.dataResolved then allComplete = false end
+			if (task.status ~= "completed" and task.status ~= "superseded") or not task.dataResolved then allComplete = false end
 			for _, dep in ipairs(task.prerequisites) do
 				local prerequisite = byID[dep]
-				if not prerequisite or prerequisite.status ~= "completed" or not prerequisite.dataResolved then
+				if not prerequisite or (prerequisite.status ~= "completed" and prerequisite.status ~= "superseded") or not prerequisite.dataResolved then
 					allComplete = false
 					if task.status ~= "completed" and task.status ~= "active" and task.status ~= "ready" then
 						task.status = prerequisite and "blocked_prerequisite" or "unresolved"
