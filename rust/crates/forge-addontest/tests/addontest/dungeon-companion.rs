@@ -108,16 +108,18 @@ local D, C = {}, {}
 D.Load = function() return true end
 D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
 D.Quests = function() return {
-	{ id = 400, title = "Unknown quest", faction = "A", chain = {} },
+	{ id = 400, title = "Unknown quest", faction = "A", chain = { 401 } },
 	{ id = 700, title = "Warrior-only", faction = "A", classes = { "WARRIOR" }, chain = {} },
 } end
 D.Quest = function(_, id)
-	if id == 400 then return { id = id, title = "Unknown quest", faction = "A", chain = {} } end
+	if id == 400 then return { id = id, title = "Unknown quest", faction = "A", chain = { 401 } } end
+	if id == 401 then return { id = id, title = "Chain child", faction = "A", chain = {} } end
 	if id == 700 then return { id = id, title = "Warrior-only", faction = "A", classes = { "WARRIOR" }, chain = {} } end
 end
 D.QuestFor = function() return nil end
 C.Quest = function(id)
 	if id == 400 then return { id = id, title = "Unknown quest" } end
+	if id == 401 then return { id = id, title = "Chain child", pre = {}, preAny = {} } end
 	if id == 700 then return { id = id, title = "Warrior-only", pre = {}, preAny = {} } end
 end
 C.FollowUps = function() return {} end
@@ -128,11 +130,12 @@ Polestar.Compat.IsOnQuest = function() return false end
 Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
 local result = assert(Polestar.API.Dungeons.GetTasks("test"))
 assert(result.complete == false, "a name-only placeholder is never completion evidence")
-assert(#result.tasks == 1 and result.tasks[1].id == 400, "other classes' journal quests are filtered out")
+assert(#result.tasks == 2 and result.tasks[1].id == 400 and result.tasks[2].id == 401,
+	"known page-chain quests remain visible even when the parent Codex record is missing")
 assert(result.tasks[1].status == "unresolved")
 emit({ complete = result.complete, count = #result.tasks, status = result.tasks[1].status })
 "#);
-	assert_eq!(out, json!({ "complete": false, "count": 1, "status": "unresolved" }));
+	assert_eq!(out, json!({ "complete": false, "count": 2, "status": "unresolved" }));
 }
 
 #[test]
