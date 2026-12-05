@@ -279,3 +279,98 @@ emit({ low = low.tasks[1].status, high = high.tasks[1].status, complete = high.c
 "#);
 	assert_eq!(out, json!({ "low": "active", "high": "active", "complete": false }));
 }
+
+
+#[test]
+fn journal_chain_candidates_are_visible_but_do_not_block_completion_on_their_own() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 910, title = "Dungeon quest", faction = "A", chain = { 911 } } } end
+D.Quest = function(_, id)
+	if id == 910 then return { id = id, title = "Dungeon quest", faction = "A", chain = { 911 } } end
+	if id == 911 then return { id = id, title = "Breadcrumb candidate", faction = "A", chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id)
+	if id == 910 then return { id = id, title = "Dungeon quest", pre = {}, preAny = {} } end
+	if id == 911 then return { id = id, title = "Breadcrumb candidate", pre = {}, preAny = {} } end
+end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 40, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function(id) return id == 910 end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+local candidate
+for _, task in ipairs(result.tasks) do if task.id == 911 then candidate = task end end
+assert(candidate and candidate.kind == "chain_candidate" and candidate.required == false,
+	"journal-chain entries without a blocking Codex relation are display-only candidates")
+assert(result.complete == true, "an optional breadcrumb/candidate must not hold the route open")
+emit({ complete = result.complete, candidate = candidate.kind, required = candidate.required })
+"#);
+	assert_eq!(out, json!({ "complete": true, "candidate": "chain_candidate", "required": false }));
+}
+
+#[test]
+fn parent_quests_must_be_in_the_log_before_a_child_and_a_taken_child_survives_parent_turnin() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 920, title = "Child quest", faction = "A", chain = {} } } end
+D.Quest = function(_, id)
+	if id == 920 then return { id = id, title = "Child quest", faction = "A", chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id)
+	if id == 920 then return { id = id, title = "Child quest", faction = "A", pre = {}, preAny = {}, parent = 921 } end
+	if id == 921 then return { id = id, title = "Parent quest", faction = "A", pre = {}, preAny = {}, start = { npc = { 1 } } } end
+end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 40, class = "MAGE", race = "Human" } end
+local mode = "not-taken"
+Polestar.Compat.IsQuestCompleted = function(id)
+	return (mode == "parent-missed" and id == 921)
+		or (mode == "all-done" and (id == 920 or id == 921))
+		or (mode == "child-taken-parent-done" and id == 921)
+end
+Polestar.Compat.IsOnQuest = function(id)
+	return (mode == "parent-in-log" and id == 921)
+		or (mode == "child-taken-parent-done" and id == 920)
+end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local blocked = assert(Polestar.API.Dungeons.GetTasks("test"))
+local states = {}
+for _, task in ipairs(blocked.tasks) do states[task.id] = task.status end
+assert(states[920] == "blocked_parent" and states[921] == "available")
+mode = "parent-in-log"
+local logged = assert(Polestar.API.Dungeons.GetTasks("test"))
+states = {}
+for _, task in ipairs(logged.tasks) do states[task.id] = task.status end
+assert(states[920] == "available" and states[921] == "active", "child unlocks while parent is in the log")
+mode = "child-taken-parent-done"
+local taken = assert(Polestar.API.Dungeons.GetTasks("test"))
+states = {}
+for _, task in ipairs(taken.tasks) do states[task.id] = task.status end
+assert(states[920] == "active" and states[921] == "completed")
+assert(taken.complete == false, "taken child remains tracked until its own hand-in")
+mode = "parent-missed"
+local missed = assert(Polestar.API.Dungeons.GetTasks("test"))
+states = {}
+for _, task in ipairs(missed.tasks) do states[task.id] = task.status end
+assert(states[920] == "missed_parent" and missed.complete == false)
+mode = "all-done"
+local finished = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(finished.complete == true)
+emit({ blocked = blocked.complete, logged = logged.complete, taken = taken.complete,
+	missed = missed.complete, childState = states[920], finished = finished.complete })
+"#);
+	assert_eq!(out, json!({
+		"blocked": false, "logged": false, "taken": false, "missed": false,
+		"childState": "missed_parent", "finished": true
+	}));
+}
