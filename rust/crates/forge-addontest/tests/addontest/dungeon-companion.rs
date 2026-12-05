@@ -28,7 +28,11 @@ end
 D.QuestFor = function() return nil end
 D.ObjectiveText = function(q) return q.id == 100 and "Defeat the dungeon boss" or nil end
 C.Quest = function(id)
-	if id == 100 then return { id = id, title = "Dungeon quest", pre = { 200 }, preAny = {} } end
+	if id == 100 then return {
+		id = id, title = "Dungeon quest", pre = { 200 }, preAny = {},
+		start = { npc = { 123 } }, ["end"] = { npc = { 456 } },
+		objectives = { { type = "kill", id = 789, count = 2, text = "Defeat the dungeon boss" } },
+	} end
 	if id == 101 then return { id = id, title = "Follow-up", pre = {}, preAny = {} } end
 	if id == 200 then return { id = id, title = "Outdoor prerequisite", pre = {}, preAny = {} } end
 end
@@ -45,6 +49,9 @@ assert(found[100] and found[101] and found[200], "journal, chain and outdoor pre
 assert(found[200].kind == "prerequisite" and found[200].required == true)
 assert(found[101].kind == "dungeon" and found[101].required == true)
 assert(found[100].objectiveText == "Defeat the dungeon boss")
+assert(found[100].start.npc[1] == 123 and found[100].finish.npc[1] == 456,
+	"Codex giver and ender locations fill missing journal locations")
+assert(found[100].objectives[1].type == "kill", "Codex objectives fill an empty journal objective list")
 assert(result.complete == false, "one completed task cannot finish the dungeon")
 found[100].title = "caller mutation"
 assert(D.Quest("test", 100).title == "Dungeon quest", "public snapshot must be detached")
