@@ -48,3 +48,53 @@ emit({ complete = result.complete, option = states[601] })
 "#);
 	assert_eq!(out, json!({ "complete": false, "option": "superseded" }));
 }
+
+
+#[test]
+fn excluded_required_prerequisites_and_empty_any_groups_block_completion_without_showing_class_quests() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 2, H = 0 } } end
+D.Quests = function()
+	return {
+		{ id = 610, title = "Mandatory gate", faction = "A", chain = {} },
+		{ id = 620, title = "Any gate", faction = "A", chain = {} },
+	}
+end
+D.Quest = function(_, id)
+	if id == 610 then return { id = id, title = "Mandatory gate", faction = "A", chain = {} } end
+	if id == 620 then return { id = id, title = "Any gate", faction = "A", chain = {} } end
+	if id == 611 then return { id = id, title = "Class-only pre", faction = "A", classes = { "WARRIOR" }, chain = {} } end
+	if id == 621 then return { id = id, title = "Class-only option", faction = "A", classes = { "WARRIOR" }, chain = {} } end
+end
+D.QuestFor = function(q)
+	if q.id == 611 or q.id == 621 then return { classes = { "WARRIOR" } }, "class" end
+	return nil
+end
+C.Quest = function(id)
+	if id == 610 then return { id = id, title = "Mandatory gate", pre = { 611 }, preAny = {} } end
+	if id == 620 then return { id = id, title = "Any gate", pre = {}, preAny = { 621 } } end
+	if id == 611 then return { id = id, title = "Class-only pre", pre = {}, preAny = {} } end
+	if id == 621 then return { id = id, title = "Class-only option", pre = {}, preAny = {} } end
+end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 50, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function() return true end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+local ids, unresolved = {}, {}
+for _, task in ipairs(result.tasks) do ids[task.id] = true end
+for _, id in ipairs(result.unresolved) do unresolved[id] = true end
+assert(not ids[611] and not ids[621], "class-only quest rows must not be shown")
+assert(unresolved["excluded-prerequisite:611"], "an excluded mandatory prerequisite must fail closed")
+assert(unresolved["no-eligible-preAny-alternative:620"], "an any group with no eligible alternative must fail closed")
+assert(result.complete == false)
+emit({ count = #result.tasks, complete = result.complete,
+	mandatory = unresolved["excluded-prerequisite:611"],
+	any = unresolved["no-eligible-preAny-alternative:620"] })
+"#);
+	assert_eq!(out, json!({ "count": 2, "complete": false, "mandatory": true, "any": true }));
+}
