@@ -299,12 +299,14 @@ function DungeonAPI.GetTasks(key)
 				end
 				local parentID = tonumber(rec.parent)
 				if parentID and parentID > 0 then
-					local parent, why = add(parentID, "quest_parent", "parent", item.required)
+					local childTaken = item.status == "active" or item.status == "ready"
+						or item.status == "completed" or item.status == "superseded"
+					local parent, why = add(parentID, "quest_parent", "parent", item.required and not childTaken)
 					if parent then
 						local found = false
 						for _, prev in ipairs(item.parents) do if prev == parentID then found = true end end
 						if not found then item.parents[#item.parents + 1] = parentID end
-					elseif item.required then
+					elseif item.required and not childTaken then
 						noteUnresolved(why == "excluded" and ("excluded-parent:" .. parentID) or parentID, true)
 						if item.status ~= "active" and item.status ~= "ready" and item.status ~= "completed" then
 							item.status = "unresolved"
@@ -383,8 +385,10 @@ function DungeonAPI.GetTasks(key)
 					or task.status == "completed" or task.status == "superseded"
 				local parentInLog = parent and (parent.status == "active" or parent.status == "ready")
 				if not parent then
-					allComplete = false
-					if not childTaken then task.status = "unresolved" end
+					if not childTaken then
+						allComplete = false
+						task.status = "unresolved"
+					end
 				elseif not parentInLog and not childTaken then
 					allComplete = false
 					if parent.status == "completed" or parent.status == "superseded" then
