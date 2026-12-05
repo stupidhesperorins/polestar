@@ -196,10 +196,15 @@ identify their origin with `kind` (`dungeon`, `prerequisite`,
 level requirements, objectives, prerequisite IDs, alternative prerequisite
 groups in `prerequisiteAny`, follow-up IDs, and a `status`
 (`completed`, `active`, `ready`, `available`, `waiting_level`,
-or a blocked/unresolved status). The `required` field distinguishes tasks
-that must be finished from optional choices. Entries in one
-`prerequisiteAny` group are alternatives: completing any one satisfies
+`superseded`, or a blocked/unresolved status). The `required` field
+distinguishes tasks that must be finished from optional choices. Entries in
+one `prerequisiteAny` group are alternatives: completing any one satisfies
 that prerequisite group; they are not an AND list.
 The snapshot is read-only from the caller's perspective. Missing journal or
-Codex records are reported in `unresolved` and prevent `complete`
-from being true. These calls are additive and do not change API version 1.
+required Codex quest records are reported in `unresolved` and prevent
+`complete` from being true. An unresolved optional alternative does not
+block completion when another member of its `prerequisiteAny` group is
+confirmed complete; a group with no confirmed completed alternative remains
+blocking. A quest whose `closedBy` alternative has been accepted or completed
+is marked `superseded` and is treated as resolved. These calls are additive
+and do not change API version 1.
