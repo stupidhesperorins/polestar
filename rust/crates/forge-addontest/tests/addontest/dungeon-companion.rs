@@ -734,3 +734,84 @@ emit({ navCount = #nav, first = nav[1].label, second = nav[2].kind })
 	.remove(0);
 	assert_eq!(out, json!({ "navCount": 2, "first": "Outdoor chain step", "second": "entrance" }));
 }
+
+
+#[test]
+fn companion_follows_an_already_accepted_required_child_before_unrelated_available_tasks() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 40 end
+Polestar.API.Dungeons.List = function()
+	return { { key = "test", name = "Test dungeon", minLevel = 20, quests = { A = 1, H = 0 } } }
+end
+local nav = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	return { dungeon = { key = key, name = "Test dungeon" }, faction = "Alliance",
+		level = 40, complete = false, unresolved = {}, tasks = {
+			{ id = 1101, title = "Previous chain step", required = true, dataResolved = true,
+				status = "completed", followUps = { 1102 } },
+			{ id = 1102, title = "Accepted dungeon step", required = true, dataResolved = true,
+				status = "active", inside = true, followUps = {} },
+			{ id = 1103, title = "Unrelated available task", required = true, dataResolved = true,
+				status = "available", inside = false, start = { map = 1, x = 0.2, y = 0.3 } },
+		} }
+end
+Polestar.Dungeons = {
+	GuideTo = function(key) nav[#nav + 1] = { kind = "entrance", key = key }; return true end,
+	GuideToPoint = function(point, label) nav[#nav + 1] = { kind = "giver", label = label }; return true end,
+}
+stub.login()
+assert(#nav == 1 and nav[1].kind == "entrance" and nav[1].key == "test",
+	"an already accepted required child is the current chain step and outranks unrelated available tasks")
+emit({ navCount = #nav, target = nav[1].kind })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "navCount": 1, "target": "entrance" }));
+}
+
+#[test]
+fn companion_allows_an_independent_same_dungeon_task_when_active_task_has_no_required_successor() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 40 end
+Polestar.API.Dungeons.List = function()
+	return { { key = "test", name = "Test dungeon", minLevel = 20, quests = { A = 2, H = 0 } } }
+end
+local nav = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	return { dungeon = { key = key, name = "Test dungeon" }, faction = "Alliance",
+		level = 40, complete = false, unresolved = {}, tasks = {
+			{ id = 1201, title = "Accepted independent task", required = true, dataResolved = true,
+				status = "active", inside = false, followUps = {} },
+			{ id = 1202, title = "Next independent task", required = true, dataResolved = true,
+				status = "available", inside = false, start = { map = 1, x = 0.2, y = 0.3 } },
+		} }
+end
+Polestar.Dungeons = {
+	GuideTo = function(key) nav[#nav + 1] = { kind = "entrance", key = key }; return true end,
+	GuideToPoint = function(point, label) nav[#nav + 1] = { kind = "giver", label = label }; return true end,
+}
+stub.login()
+assert(#nav == 1 and nav[1].kind == "giver" and nav[1].label == "Next independent task",
+	"an independent task in the same dungeon can follow when the active task has no mandatory successor")
+emit({ navCount = #nav, target = nav[1].label })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "navCount": 1, "target": "Next independent task" }));
+}
