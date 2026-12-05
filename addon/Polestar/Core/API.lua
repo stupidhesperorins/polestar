@@ -158,6 +158,9 @@ function DungeonAPI.GetTasks(key)
 		if (type(taskObjectives) ~= "table" or #taskObjectives == 0) and fullRecord then
 			taskObjectives = rec.objectives
 		end
+		local taskStart, taskFinish = q.start, q.finish
+		if (type(taskStart) ~= "table" or next(taskStart) == nil) and fullRecord then taskStart = rec.start or taskStart end
+		if (type(taskFinish) ~= "table" or next(taskFinish) == nil) and fullRecord then taskFinish = rec["end"] or taskFinish end
 		local objectiveText = q and D.ObjectiveText and D.ObjectiveText(q) or nil
 		if not objectiveText and fullRecord and type(rec.objectives) == "table" then
 			local lines = {}
@@ -176,8 +179,8 @@ function DungeonAPI.GetTasks(key)
 			faction = questFaction, inside = q.inside and true or false,
 			kind = kind, source = source, required = required and true or false,
 			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or (fullRecord and rec.closedBy) or {}),
-			start = copy(q.start or (fullRecord and rec.start)),
-			finish = copy(q.finish or (fullRecord and rec["end"])),
+			start = copy(taskStart),
+			finish = copy(taskFinish),
 			objectives = copy(taskObjectives or {}),
 			objectiveText = objectiveText,
 			prerequisites = {}, prerequisiteAny = {}, followUps = {},
