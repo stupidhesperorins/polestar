@@ -27,8 +27,10 @@ G.List = function() return {} end
 local E = Polestar.Engine
 E.GetTabs = function() return { { category = "Class", guideId = "test-mage-chain" } } end
 E.GetGuideState = function() return "started" end
+E.OpenTab = function(id, activate) return id == "test-mage-chain" and 1 or nil end
 local D = Polestar.Dungeons
 D.IsEnabled = function() return true end
+D.PickUp = function(key) return key == "test-dungeon" and "lookup/dungeon/test-dungeon" or nil end
 D.BestAt = function() return 28 end
 D.OfferLevel = function(q) return q.level or 28 end
 D.List = function()
@@ -46,9 +48,11 @@ D.PickupPlan = function()
 end
 Polestar.TravelCost = function() return 60 end
 local model = D.DualMainline.Model()
+local opened, tracks = D.DualMainline.Open()
 emit({ classStatus = model.class.status, classCount = model.class.remaining,
  classFirst = model.class.tasks[1] and model.class.tasks[1].quest,
- dungeonStatus = model.dungeon.status, dungeonCount = model.dungeon.remaining })
+ dungeonStatus = model.dungeon.status, dungeonCount = model.dungeon.remaining,
+ opened = opened, classOpened = tracks and tracks.class, dungeonOpened = tracks and tracks.dungeon })
 `.replace(/NO_DUNGEON/g, flag).replace(/WRONG_CLASS/g, wrongClass ? "true" : "false");
   const [out] = runAddon({ stubs: ['stub_world.lua'], addons: ['Polestar'], login: true, script }).emitted;
   return out;
@@ -61,6 +65,9 @@ test('class and dungeon tracks are evaluated together; completed class quests di
   assert.equal(out.classFirst, 102);
   assert.equal(out.dungeonStatus, 'ready');
   assert.equal(out.dungeonCount, 1);
+  assert.equal(out.opened, true);
+  assert.equal(out.classOpened, true);
+  assert.equal(out.dungeonOpened, true);
 });
 
 test('an unavailable dungeon does not block the class quest track', () => {
