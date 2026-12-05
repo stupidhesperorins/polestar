@@ -194,8 +194,8 @@ emit({ status = result.tasks[1].status, complete = result.complete })
 
 test('companion route stays on a dungeon until its full snapshot is complete, then stops at the end', () => {
 	const [out] = runAddon({
-		addons: ['Polestar'],
-		login: true,
+		addons: ['Polestar', { name: 'Polestar_DungeonRoute', files: ['Polestar_DungeonRoute.lua'] }],
+		login: false,
 		script: `
 UnitFactionGroup = function() return "Alliance" end
 UnitLevel = function() return 25 end
@@ -217,9 +217,7 @@ Polestar.API.Dungeons.GetTasks = function(key)
 	if key == "second" then return second end
 	return nil, "unknown"
 end
-local addon = assert(loadfile("addon/Polestar_DungeonRoute/Polestar_DungeonRoute.lua"))
-addon("Polestar_DungeonRoute", {})
-SlashCmdList.POLESTARDUNGEONROUTE("")
+stub.login()
 assert(PolestarDungeonRouteDB.activeKey == "first", "route starts at first Alliance dungeon")
 assert(calls.second == nil, "a completed single task must not advance past an unfinished follow-up")
 first.complete = true
