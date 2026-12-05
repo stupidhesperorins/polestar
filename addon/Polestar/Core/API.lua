@@ -89,17 +89,19 @@ function DungeonAPI.GetTasks(key)
 	if not side then return nil, "faction" end
 
 	local tasks, byID, queue, unresolved, unresolvedSet = {}, {}, {}, {}, {}
-	local function noteUnresolved(id)
+	local hasBlockingUnresolved = false
+	local function noteUnresolved(id, required)
 		local label = tostring(id)
 		if not unresolvedSet[label] then
 			unresolvedSet[label] = true
 			unresolved[#unresolved + 1] = label
+			if required then hasBlockingUnresolved = true end
 		end
 	end
 
 	local function add(id, kind, source, required)
 		if type(id) ~= "number" then
-			noteUnresolved("invalid-quest-id")
+			noteUnresolved("invalid-quest-id", required)
 			return nil
 		end
 		local existing = byID[id]
@@ -153,7 +155,7 @@ function DungeonAPI.GetTasks(key)
 		byID[id] = item
 		tasks[#tasks + 1] = item
 		queue[#queue + 1] = id
-		if not fullRecord and required then noteUnresolved("quest-record:" .. id) end
+		if not fullRecord then noteUnresolved("quest-record:" .. id, required) end
 		return item
 	end
 
@@ -178,7 +180,7 @@ function DungeonAPI.GetTasks(key)
 			expandedRequired[id] = item.required and "required" or true
 			local q, rec = D.Quest(key, id), C.Quest(id)
 			if not hasQuestRecord(rec) then
-				if item.required then noteUnresolved("quest-record:" .. id) end
+				if item.required then noteUnresolved("quest-record:" .. id, true) end
 				item.dataResolved = false
 				item.status = "unresolved"
 			else
@@ -192,14 +194,14 @@ function DungeonAPI.GetTasks(key)
 						for _, prev in ipairs(item.prerequisites) do if prev == pre then found = true end end
 						if not found then item.prerequisites[#item.prerequisites + 1] = pre end
 					elseif item.required then
-						noteUnresolved(pre)
+						noteUnresolved(pre, item.required)
 					end
 				end
 				local anyGroup = {}
 				for _, pre in ipairs(rec.preAny or {}) do
-					local dependency = add(pre, "prerequisite_option", "preAny", false)
-					if dependency then anyGroup[#anyGroup + 1] = pre
-					else noteUnresolved(pre) end
+					add(pre, "prerequisite_option", "preAny", false)
+					anyGroup[#anyGroup + 1] = pre
+					if not byID[pre] then noteUnresolved(pre, false) end
 				end
 				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
 				for _, follow in ipairs(C.FollowUps(id) or {}) do
@@ -214,7 +216,7 @@ function DungeonAPI.GetTasks(key)
 		end
 	end
 
-	local allComplete = true
+	local allComplete = not hasBlockingUnresolved
 	for _, task in ipairs(tasks) do
 		if task.required then
 			if task.status ~= "completed" or not task.dataResolved then allComplete = false end
@@ -245,7 +247,6 @@ function DungeonAPI.GetTasks(key)
 			end
 		end
 	end
-	if #tasks == 0 and (summary.quests[side] or 0) > 0 then allComplete = false end
 	table.sort(tasks, function(a, b)
 		local la, lb = a.level or 999, b.level or 999
 		if la ~= lb then return la < lb end
