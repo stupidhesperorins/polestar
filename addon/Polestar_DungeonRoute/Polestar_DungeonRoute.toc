@@ -1,6 +1,8 @@
 ## Interface: 16001
 ## Title: Polestar Dungeon Route
+## Title-zhCN: Polestar 副本任务路线
 ## Notes: Dungeon-only quest tracking for Polestar
+## Notes-zhCN: 只追踪当前阵营的副本任务、任务链和必要前置
 ## Dependencies: Polestar
 ## SavedVariablesPerCharacter: PolestarDungeonRouteDB
 Polestar_DungeonRoute.lua
