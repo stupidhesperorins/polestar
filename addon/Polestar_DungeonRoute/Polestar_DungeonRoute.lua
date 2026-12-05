@@ -209,7 +209,7 @@ local function render()
 		if task.kind == "prerequisite" or task.kind == "prerequisite_option" then
 			prefix = task.source == "preAny" and "[野外前置·任选其一] " or "[野外前置] "
 		elseif task.kind == "follow_up" then
-			prefix = "[后续任务] "
+			prefix = task.required == false and "[后续候选] " or "[后续任务] "
 		end
 		local state = statusText[task.status] or tostring(task.status or "未知")
 		local row = addRow(prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. "  (#" .. task.id .. ")", y)
