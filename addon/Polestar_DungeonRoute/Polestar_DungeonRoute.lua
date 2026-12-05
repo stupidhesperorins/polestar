@@ -213,7 +213,13 @@ local function render()
 			prefix = task.required == false and "[后续候选] " or "[后续任务] "
 		end
 		local state = statusText[task.status] or tostring(task.status or "未知")
-		local row = addRow(prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. "  (#" .. task.id .. ")", y)
+		local level = task.minLevel and (" · 最低等级 " .. task.minLevel)
+			or task.level and (" · 任务等级 " .. task.level) or ""
+		local label = prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. level .. "  (#" .. task.id .. ")"
+		if type(task.objectiveText) == "string" and task.objectiveText ~= "" then
+			label = label .. "\\n目标：" .. task.objectiveText
+		end
+		local row = addRow(label, y)
 		y = y - math.max(23, (row:GetStringHeight() or 19) + 4)
 	end
 	if #(snapshot.unresolved or {}) > 0 then
