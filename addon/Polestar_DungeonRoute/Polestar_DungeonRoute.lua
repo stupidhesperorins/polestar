@@ -207,7 +207,8 @@ local function render()
 		row:SetWidth(490)
 		row:SetJustifyH("LEFT")
 		row:SetWordWrap(true)
-		row:SetText("数据未解析（不会按完成处理）： " .. table.concat(snapshot.unresolved, ", "))
+		row:SetText("数据未解析： " .. table.concat(snapshot.unresolved, ", ")
+			.. "（必需任务未解析会阻止完成；任选前置有其他已完成选项时不阻止）")
 		content.rows[#content.rows + 1] = row
 		y = y - 40
 	end
