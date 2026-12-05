@@ -674,3 +674,63 @@ emit({ active = PolestarDungeonRouteDB.activeKey, navCount = #nav,
 	assert_eq!(out, json!({ "active": "first", "navCount": 2,
 		"firstTarget": "Next quest", "secondTarget": "entrance", "secondDungeonCalls": 0 }));
 }
+
+
+#[test]
+fn companion_moves_to_the_dungeon_entry_when_the_active_chain_unlocks_an_inside_step() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 40 end
+Polestar.API.Dungeons.List = function()
+	return { { key = "test", name = "Test dungeon", minLevel = 20, quests = { A = 2, H = 0 } } }
+end
+local phase = 1
+local nav = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	local tasks
+	if phase == 1 then
+		tasks = {
+			{ id = 1001, title = "Outdoor chain step", required = true, dataResolved = true,
+				status = "active", inside = false, followUps = { 1002 } },
+			{ id = 1002, title = "Dungeon chain step", required = true, dataResolved = true,
+				status = "blocked_prerequisite", inside = true },
+			{ id = 1003, title = "Unrelated available quest", required = true, dataResolved = true,
+				status = "available", inside = false, start = { map = 1, x = 0.2, y = 0.3 } },
+		}
+	else
+		tasks = {
+			{ id = 1001, title = "Outdoor chain step", required = true, dataResolved = true,
+				status = "active", inside = false, followUps = { 1002 } },
+			{ id = 1002, title = "Dungeon chain step", required = true, dataResolved = true,
+				status = "available", inside = true },
+			{ id = 1003, title = "Unrelated available quest", required = true, dataResolved = true,
+				status = "available", inside = false, start = { map = 1, x = 0.2, y = 0.3 } },
+		}
+	end
+	return { dungeon = { key = key, name = "Test dungeon" }, faction = "Alliance",
+		level = 40, complete = false, unresolved = {}, tasks = tasks }
+end
+Polestar.Dungeons = {
+	GuideTo = function(key) nav[#nav + 1] = { kind = "entrance", key = key }; return true end,
+	GuideToPoint = function(point, label) nav[#nav + 1] = { kind = "giver", label = label }; return true end,
+}
+stub.login()
+assert(#nav == 1 and nav[1].kind == "giver" and nav[1].label == "Outdoor chain step",
+	"while the linked dungeon step is still blocked, stay on the active chain task")
+phase = 2
+stub.fire("QUEST_LOG_UPDATE")
+assert(#nav == 2 and nav[2].kind == "entrance" and nav[2].key == "test",
+	"once the active chain unlocks its inside step, navigate to the dungeon entrance")
+emit({ navCount = #nav, first = nav[1].label, second = nav[2].kind })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "navCount": 2, "first": "Outdoor chain step", "second": "entrance" }));
+}
