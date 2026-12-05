@@ -155,7 +155,8 @@ fn companion_holds_each_dungeon_until_complete_skips_other_faction_and_stops_at_
 		],
 		script: r#"
 UnitFactionGroup = function() return "Alliance" end
-UnitLevel = function() return 25 end
+local playerLevel = 25
+UnitLevel = function() return playerLevel end
 local summaries = {
 	{ key = "first", name = "First", minLevel = 20, quests = { A = 1, H = 0 } },
 	{ key = "already-done", name = "Already done", minLevel = 25, quests = { A = 1, H = 0 } },
@@ -183,6 +184,9 @@ end
 stub.login()
 assert(PolestarDungeonRouteDB.activeKey == "first", "start at first Alliance dungeon")
 assert(calls.second == nil and calls["horde-only"] == nil, "do not skip incomplete work or enter the other faction")
+playerLevel = 35
+stub.fire("PLAYER_LEVEL_UP")
+assert(PolestarDungeonRouteDB.activeKey == "first", "level-up must not move the route away from an unfinished dungeon")
 first.complete = true
 stub.fire("QUEST_TURNED_IN")
 assert(PolestarDungeonRouteDB.activeKey == "second", "advance through already-completed next dungeons to the next unfinished one")
@@ -200,7 +204,7 @@ emit({ active = PolestarDungeonRouteDB.activeKey or "none", finished = PolestarD
 		..Default::default()
 	})
 	.remove(0);
-	assert_eq!(out, json!({ "active": "none", "finished": true, "firstCalls": 3, "alreadyDoneCalls": 1, "secondCalls": 2 }));
+	assert_eq!(out, json!({ "active": "none", "finished": true, "firstCalls": 4, "alreadyDoneCalls": 1, "secondCalls": 2 }));
 }
 
 
