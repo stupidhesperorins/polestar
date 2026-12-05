@@ -553,3 +553,51 @@ emit({ active = PolestarDungeonRouteDB.activeKey, faction = PolestarDungeonRoute
 	.remove(0);
 	assert_eq!(out, json!({ "active": "horde", "faction": "H", "allianceCalls": 2, "hordeCalls": 1 }));
 }
+
+
+#[test]
+fn companion_panel_renders_the_outdoor_prerequisite_and_task_objective() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 30 end
+Polestar.API.Dungeons.List = function()
+	return { { key = "test", name = "Test instance", minLevel = 20, quests = { A = 1, H = 0 } } }
+end
+Polestar.API.Dungeons.GetTasks = function()
+	return {
+		dungeon = { name = "Test instance" }, faction = "Alliance", level = 30,
+		complete = false, unresolved = {},
+		tasks = { {
+			id = 980, title = "Outdoor pre-test", kind = "prerequisite", source = "pre",
+			required = true, inside = false, status = "available",
+			objectiveText = "Collect the sealed letter",
+		} },
+	}
+end
+stub.login()
+SlashCmdList.POLESTARDUNGEONROUTE("")
+local panel = assert(stub.frame("PolestarDungeonRoutePanel"))
+assert(panel:IsShown(), "the slash command opens the companion panel")
+local lines = {}
+for _, fontString in ipairs(stub.strings) do
+	local value = fontString:GetText()
+	if value then lines[#lines + 1] = value end
+end
+local text = table.concat(lines, "\n")
+assert(text:find("[野外前置]", 1, true), "outdoor prerequisites must be labelled explicitly")
+assert(text:find("Outdoor pre-test", 1, true))
+assert(text:find("Collect the sealed letter", 1, true), "the quest objective is visible")
+emit({ shown = panel:IsShown(), hasOutdoorLabel = text:find("[野外前置]", 1, true) ~= nil,
+	hasObjective = text:find("Collect the sealed letter", 1, true) ~= nil })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "shown": true, "hasOutdoorLabel": true, "hasObjective": true }));
+}
