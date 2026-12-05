@@ -1,14 +1,14 @@
 -- The dungeon-only task mode: a focused view in the guide hub, backed by
 -- Polestar's dungeon journal and its existing pickup/hand-in planners.
 local ADDON, ns = ...
-local UI, W, Theme = ns.UI, ns.Widgets, ns.Theme
+local UI, W = ns.UI, ns.Widgets
 local L = ns.L
 local DT = {}
 UI.DungeonTasks = DT
 
 local root, body, title, summary, status, pick, hand, entrance
 local selected
-local rows = {}
+
 
 local function D() return ns.Dungeons end
 local function player()
@@ -18,7 +18,9 @@ local function player()
 end
 local function faction()
 	local f = player().faction
-	return f == "Alliance" or f == "A" and "A" or f == "Horde" or f == "H" and "H" or nil
+	if f == "Alliance" or f == "A" then return "A" end
+	if f == "Horde" or f == "H" then return "H" end
+	return nil
 end
 local function questState(id)
 	local C = ns.Compat
@@ -69,7 +71,6 @@ local function makeRow(parent, i)
 		selected = self.psKey
 		DT.Render()
 	end)
-	rows[i] = b
 	return b
 end
 local function make(parent)
