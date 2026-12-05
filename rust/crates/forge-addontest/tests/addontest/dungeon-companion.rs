@@ -374,3 +374,30 @@ emit({ blocked = blocked.complete, logged = logged.complete, taken = taken.compl
 		"childState": "missed_parent", "finished": true
 	}));
 }
+
+
+#[test]
+fn quest_level_without_an_explicit_minimum_does_not_invent_an_acceptance_gate() {
+	let out = run(r#"
+local D, C = {}, {}
+D.Load = function() return true end
+D.Get = function(key) return { key = key, name = "Test", quests = { A = 1, H = 0 } } end
+D.Quests = function() return { { id = 930, title = "High-level quest", faction = "A", level = 45, chain = {} } } end
+D.Quest = function(_, id)
+	if id == 930 then return { id = id, title = "High-level quest", faction = "A", level = 45, chain = {} } end
+end
+D.QuestFor = function() return nil end
+C.Quest = function(id) return { id = id, title = "High-level quest", level = 45, pre = {}, preAny = {} } end
+C.FollowUps = function() return {} end
+Polestar.Dungeons, Polestar.Codex = D, C
+Polestar.Compat.GetPlayerInfo = function() return { faction = "Alliance", level = 20, class = "MAGE", race = "Human" } end
+Polestar.Compat.IsQuestCompleted = function() return false end
+Polestar.Compat.IsOnQuest = function() return false end
+Polestar.Compat.IsQuestReadyForTurnIn = function() return false end
+local result = assert(Polestar.API.Dungeons.GetTasks("test"))
+assert(result.tasks[1].status == "available",
+	"quest difficulty level alone must not be treated as its minimum acceptance level")
+emit({ status = result.tasks[1].status })
+"#);
+	assert_eq!(out, json!({ "status": "available" }));
+}
