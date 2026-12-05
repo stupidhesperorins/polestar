@@ -150,11 +150,27 @@ local content = CreateFrame("Frame", nil, scroll)
 content:SetSize(500, 1)
 scroll:SetScrollChild(content)
 
+local rowCount = 0
 local function clearRows()
-	if content.rows then
-		for _, row in ipairs(content.rows) do row:Hide(); row:SetText("") end
+	rowCount = 0
+	for _, row in ipairs(content.rows or {}) do row:Hide(); row:SetText("") end
+end
+
+local function addRow(text, y)
+	rowCount = rowCount + 1
+	local row = content.rows[rowCount]
+	if not row then
+		row = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		row:SetWidth(490)
+		row:SetJustifyH("LEFT")
+		row:SetWordWrap(true)
+		content.rows[rowCount] = row
 	end
-	content.rows = {}
+	row:ClearAllPoints()
+	row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
+	row:SetText(text)
+	row:Show()
+	return row
 end
 
 local function render()
@@ -184,11 +200,6 @@ local function render()
 
 	local y = -4
 	for _, task in ipairs(snapshot.tasks or {}) do
-		local row = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-		row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
-		row:SetWidth(490)
-		row:SetJustifyH("LEFT")
-		row:SetWordWrap(true)
 		local prefix = ""
 		if task.kind == "prerequisite" or task.kind == "prerequisite_option" then
 			prefix = task.source == "preAny" and "[野外前置·任选其一] " or "[野外前置] "
@@ -196,23 +207,17 @@ local function render()
 			prefix = "[后续任务] "
 		end
 		local state = statusText[task.status] or tostring(task.status or "未知")
-		row:SetText(prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. "  (#" .. task.id .. ")")
-		content.rows[#content.rows + 1] = row
-		y = y - 23
+		local row = addRow(prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. "  (#" .. task.id .. ")", y)
+		y = y - math.max(23, (row:GetStringHeight() or 19) + 4)
 	end
 	if #(snapshot.unresolved or {}) > 0 then
 		y = y - 10
-		local row = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-		row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
-		row:SetWidth(490)
-		row:SetJustifyH("LEFT")
-		row:SetWordWrap(true)
-		row:SetText("数据未解析： " .. table.concat(snapshot.unresolved, ", ")
-			.. "（必需任务未解析会阻止完成；任选前置有其他已完成选项时不阻止）")
-		content.rows[#content.rows + 1] = row
-		y = y - 40
+		local row = addRow("数据未解析： " .. table.concat(snapshot.unresolved, ", ")
+			.. "（必需任务未解析会阻止完成；任选前置有其他已完成选项时不阻止）", y)
+		y = y - math.max(40, (row:GetStringHeight() or 30) + 10)
 	end
 	content:SetHeight(math.max(1, -y))
+	scroll:SetVerticalScroll(0)
 end
 
 SLASH_POLESTARDUNGEONROUTE1 = "/pdr"
