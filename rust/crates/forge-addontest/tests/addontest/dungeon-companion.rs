@@ -511,3 +511,45 @@ emit({ parentActive = readyParent.complete, childActive = childTaken.complete,
 "#);
 	assert_eq!(out, json!({ "parentActive": false, "childActive": false, "completed": true, "missed": false, "childStatus": "missed_parent" }));
 }
+
+
+#[test]
+fn companion_reselects_the_route_when_the_character_faction_changes() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+local faction = "Alliance"
+UnitFactionGroup = function() return faction end
+UnitLevel = function() return 30 end
+Polestar.API.Dungeons.List = function()
+	return {
+		{ key = "alliance", name = "Alliance instance", minLevel = 20, quests = { A = 1, H = 0 } },
+		{ key = "horde", name = "Horde instance", minLevel = 20, quests = { A = 0, H = 1 } },
+	}
+end
+local calls = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	calls[key] = (calls[key] or 0) + 1
+	return { dungeon = { name = key }, faction = faction, level = 30, complete = false,
+		tasks = { { id = key == "alliance" and 970 or 971, title = key, kind = "dungeon", required = true, status = "available" } },
+		unresolved = {} }
+end
+stub.login()
+assert(PolestarDungeonRouteDB.activeKey == "alliance")
+assert(PolestarDungeonRouteDB.faction == "A")
+faction = "Horde"
+stub.fire("PLAYER_ENTERING_WORLD", true, false)
+assert(PolestarDungeonRouteDB.activeKey == "horde", "route state from the old side must be discarded")
+assert(PolestarDungeonRouteDB.faction == "H")
+emit({ active = PolestarDungeonRouteDB.activeKey, faction = PolestarDungeonRouteDB.faction,
+	allianceCalls = calls.alliance, hordeCalls = calls.horde })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "active": "horde", "faction": "H", "allianceCalls": 2, "hordeCalls": 1 }));
+}
