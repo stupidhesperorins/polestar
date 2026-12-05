@@ -190,11 +190,11 @@ local function render()
 		row:SetJustifyH("LEFT")
 		row:SetWordWrap(true)
 		local prefix = ""
-		if task.kind == "prerequisite" then prefix = "[野外前置] "
+		if task.kind == "prerequisite" then
+			prefix = task.source == "preAny"
+				and (task.selectedAlternative and "[野外前置·任选当前路线] " or "[野外前置·任选其一] ")
+				or "[野外前置] "
 		elseif task.kind == "follow_up" then prefix = "[后续任务] " end
-		if task.required == false then
-			prefix = prefix .. (task.selectedAlternative and "[任选·当前路线] " or "[任选其一] ")
-		end
 		local state = statusText[task.status] or tostring(task.status or "未知")
 		row:SetText(prefix .. (task.title or ("任务 " .. task.id)) .. "  ·  " .. state .. "  (#" .. task.id .. ")")
 		content.rows[#content.rows + 1] = row
