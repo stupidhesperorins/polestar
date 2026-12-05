@@ -36,11 +36,19 @@ state automatically.
   dungeons with tasks for the character's detected faction.
 - Selecting a dungeon manually recalculates its progress from the current
   quest log, completion history, mandatory prerequisites and follow-ups.
-- Once all required tasks for the selected dungeon are complete, the route
-  advances to the next applicable dungeon. Optional any-of alternatives do
-  not all need to be completed.
+- Navigation advances within the selected dungeon: after a required quest is
+  accepted, the next required quest that is currently available becomes the
+  target. The panel marks that row as **当前导航**.
+- A newly available task inside the dungeon points to that same dungeon's
+  entrance; a task with a mapped outdoor giver points to that giver. A chain
+  step whose prerequisites are not complete is not skipped; the active task
+  remains the target until the next step unlocks.
+- The selected dungeon never changes while any required task in it remains
+  unfinished or unresolved. Only after all required tasks are complete does
+  the route advance to the next applicable dungeon. Optional any-of alternatives
+  do not all need to be completed.
 - Accepted quests remain tracked after a level-up. Class-only quests are
-  excluded. Missing required data remains unresolved and blocks progression.
+  excluded. Missing required data blocks automatic navigation and progression.
 - The original guide mode and its UI remain available and unchanged.
 
 ## In-game test checklist
@@ -57,12 +65,17 @@ state automatically.
    as optional alternatives.
 6. Accept a prerequisite or dungeon quest and verify it remains tracked after
    a level-up.
-7. Complete one task while another required task remains open. The selected
-   dungeon must not advance.
-8. Complete every required task and prerequisite. Only then should the route
-   advance to the next applicable dungeon.
-9. After the last applicable dungeon is complete, confirm the terminal message
-   appears and no more tasks are recommended.
+7. Accept one required quest while another required quest is available. The
+   navigation target should move to the next available task in the same dungeon.
+8. Unlock an inside-dungeon follow-up and confirm navigation points to the
+   selected dungeon's entrance; an outdoor giver should instead receive a map
+   target.
+9. Leave a series follow-up blocked by an unfinished prerequisite. Confirm the
+   route does not skip ahead to it or switch dungeons.
+10. Complete every required task and prerequisite. Only then should the route
+    advance to the next applicable dungeon.
+11. After the last applicable dungeon is complete, confirm the terminal message
+    appears and no more tasks are recommended.
 
 If dungeon data is unavailable, check that Polestar's Dungeons option and the
 Codex / dungeon data packs are enabled. Missing journal or Codex records are
