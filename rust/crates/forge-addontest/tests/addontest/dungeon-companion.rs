@@ -26,7 +26,10 @@ D.Quest = function(_, id)
 	if id == 101 then return { id = id, title = "Follow-up", faction = "A", chain = {}, objectives = {} } end
 end
 D.QuestFor = function() return nil end
-D.ObjectiveText = function(q) return q.id == 100 and "Defeat the dungeon boss" or nil end
+D.ObjectiveText = function(q)
+	if q.id == 100 then return "Defeat the dungeon boss" end
+	return q.objectives and q.objectives[1] and q.objectives[1].name
+end
 C.Quest = function(id)
 	if id == 100 then return {
 		id = id, title = "Dungeon quest", pre = { 200 }, preAny = {},
@@ -34,7 +37,10 @@ C.Quest = function(id)
 		objectives = { { type = "kill", id = 789, count = 2, text = "Defeat the dungeon boss" } },
 	} end
 	if id == 101 then return { id = id, title = "Follow-up", pre = {}, preAny = {} } end
-	if id == 200 then return { id = id, title = "Outdoor prerequisite", pre = {}, preAny = {} } end
+	if id == 200 then return {
+		id = id, title = "Outdoor prerequisite", pre = {}, preAny = {},
+		objectives = { { type = "kill", id = 999, count = 1, text = "Destroy the ward" } },
+	} end
 end
 C.FollowUps = function() return {} end
 Polestar.Dungeons, Polestar.Codex = D, C
@@ -49,6 +55,7 @@ assert(found[100] and found[101] and found[200], "journal, chain and outdoor pre
 assert(found[200].kind == "prerequisite" and found[200].required == true)
 assert(found[101].kind == "dungeon" and found[101].required == true)
 assert(found[100].objectiveText == "Defeat the dungeon boss")
+assert(found[200].objectiveText == "Destroy the ward", "Codex-only prerequisites receive objective text")
 assert(found[100].start.npc[1] == 123 and found[100].finish.npc[1] == 456,
 	"Codex giver and ender locations fill missing journal locations")
 assert(found[100].objectives[1].type == "kill", "Codex objectives fill an empty journal objective list")
