@@ -206,7 +206,9 @@ Tasks identify their origin with `kind`:
   `pre` list. A child that names it only in `preAny` is a visible optional
   follow-up candidate
 
-Each task includes its quest ID, title, level requirements, normalized
+Each task includes its quest ID, title, level requirements, an
+`inside` flag when a journal page establishes whether it starts in the
+instance (`true` inside, `false` outside, `nil` unknown), normalized
 pickup/turn-in places in `start` and `finish` when the journal provides
 them, and raw Codex giver/ender IDs in `startIDs` and `finishIDs` when
 available. It also includes objectives and localized `objectiveText`,
