@@ -130,7 +130,7 @@ local function dungeonTrack(player)
   local ad, bd = a.distance or math.huge, b.distance or math.huge
   if ad ~= bd then return ad < bd end
   return a.key < b.key
- end)
+ end, "Open both the class and dungeon progression guides")
  local best = track.choices[1]
  if best then
   track.status, track.title = "ready", best.title
