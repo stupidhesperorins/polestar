@@ -815,3 +815,43 @@ emit({ navCount = #nav, target = nav[1].label })
 	.remove(0);
 	assert_eq!(out, json!({ "navCount": 1, "target": "Next independent task" }));
 }
+
+
+#[test]
+fn companion_guides_a_ready_quest_to_its_finish_location_not_its_pickup_location() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 40 end
+Polestar.API.Dungeons.List = function()
+	return { { key = "test", name = "Test dungeon", minLevel = 20, quests = { A = 1, H = 0 } } }
+end
+local nav = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	return { dungeon = { key = key, name = "Test dungeon" }, faction = "Alliance",
+		level = 40, complete = false, unresolved = {}, tasks = {
+			{ id = 1301, title = "Ready to hand in", required = true, dataResolved = true,
+				status = "ready", inside = true,
+				start = { map = 1, x = 0.1, y = 0.2, name = "Original giver" },
+				finish = { map = 2, x = 0.7, y = 0.8, name = "Hand-in NPC", inside = false } },
+		} }
+end
+Polestar.Dungeons = {
+	GuideTo = function(key) nav[#nav + 1] = { kind = "entrance", key = key }; return true end,
+	GuideToPoint = function(point, label) nav[#nav + 1] = { kind = "point", name = point.name, label = label, map = point.map }; return true end,
+}
+stub.login()
+assert(#nav == 1 and nav[1].kind == "point" and nav[1].name == "Hand-in NPC" and nav[1].map == 2,
+	"a ready quest should guide to the hand-in NPC, not the original giver or dungeon entrance")
+emit({ target = nav[1].name, map = nav[1].map })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "target": "Hand-in NPC", "map": 2 }));
+}
