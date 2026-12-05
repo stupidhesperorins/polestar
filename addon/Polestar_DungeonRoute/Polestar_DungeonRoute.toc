@@ -1,11 +1,11 @@
 ## Interface: 16001
-## Version: 0.1.0
+## Version: 0.2.0
 ## Author: Polestar contributors
 ## X-License: GPL-3.0-only
 ## Title: Polestar Dungeon Route
-## Title-zhCN: Polestar 副本任务路线
-## Notes: Dungeon-only quest tracking for Polestar
-## Notes-zhCN: 只追踪当前阵营的副本任务、任务链和必要前置
+## Title-zhCN: Polestar 副本任务路线模块
+## Notes: Adds a dungeon-only route mode inside the Polestar guide window
+## Notes-zhCN: 在 Polestar 原指南窗口内增加仅副本任务路线模式
 ## Dependencies: Polestar
 ## SavedVariablesPerCharacter: PolestarDungeonRouteDB
 Polestar_DungeonRoute.lua
