@@ -150,3 +150,31 @@ function Dual.Model()
  if not (ok and type(player) == "table") then return nil end
  return { level = player.level, class = classTrack(player), dungeon = dungeonTrack(player) }
 end
+
+-- Open both native guides in separate tabs. Each remains an ordinary Polestar
+-- guide, so its existing arrow, map pins, quest tracking and completion logic
+-- continue to work without inventing a second navigation engine.
+function Dual.Open()
+ local model = Dual.Model()
+ if not model then return false, "player" end
+ local opened = {}
+ local E = ns.Engine
+ if model.class.guideId and E and E.OpenTab then
+  opened.class = E.OpenTab(model.class.guideId, false) and true or false
+ end
+ if model.dungeon.dungeon and Dungeons.PickUp then
+  opened.dungeon = Dungeons.PickUp(model.dungeon.dungeon) and true or false
+ end
+ if opened.class or opened.dungeon then
+  ns.Set("ui.shown", true)
+  return true, opened
+ end
+ return false, "nothing"
+end
+
+ns.RegisterCommand("dual", function()
+ local ok, result = Dual.Open()
+ if not ok then
+  ns.Print(ns.L["No class or dungeon quest track is available for this character."])
+ end
+end, ns.L["Open the class and dungeon quest tracks in separate guide tabs"])
