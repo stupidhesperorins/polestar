@@ -69,27 +69,34 @@ local function chooseTask(result)
 	-- A follow-up is the explicit directed edge in the Codex quest graph.
 	-- Only required, resolved, currently available children may take over
 	-- navigation; unrelated available quests must not interrupt this chain.
+	local chainWaiting = false
 	for _, parent in ipairs(active) do
 		for _, childID in ipairs(parent.followUps or {}) do
 			local child = byID[childID]
-			if child and child.required and child.dataResolved ~= false
-				and child.status == "available" then
-				return child
+			if child and child.required then
+				if child.dataResolved ~= false and child.status == "available" then
+					return child
+				end
+				if child.status ~= "completed" and child.status ~= "superseded" then
+					chainWaiting = true
+				end
 			end
 		end
 	end
 
-	-- No next step has unlocked yet: stay with the active task.
-	if active[1] then return active[1] end
+	-- A known mandatory successor that is still blocked keeps the chain
+	-- locked. If no mandatory successor is linked, an independent available
+	-- task in this same dungeon may be handled next.
+	if chainWaiting and active[1] then return active[1] end
 
-	-- No quest is active (for example, on a fresh character). Choose a
-	-- required task that is genuinely ready, never an optional chain hint.
+	-- No active chain is waiting on a prerequisite. Choose a required task
+	-- that is genuinely ready, never an optional chain hint.
 	for _, task in ipairs(tasks) do
 		if task.required and task.dataResolved ~= false and task.status == "available" then
 			return task
 		end
 	end
-	return nil
+	return active[1]
 end
 
 local function navigateTask(task)
