@@ -37,11 +37,13 @@ D.List = function()
  if NO_DUNGEON then return {} end
  return {
   { key = "test-dungeon", kind = "dungeon", name = "Test Dungeon",
-   floor = 28, minLevel = 28, maxLevel = 36, quests = { A = 1, H = 0 },
+   floor = 35, minLevel = 28, maxLevel = 36, quests = { A = 1, H = 0 },
    entrance = { map = 1, x = 10, y = 10 } },
  }
 end
-D.PickupPlan = function()
+local onlyAvailableArg
+D.PickupPlan = function(key, onlyAvailable)
+ onlyAvailableArg = onlyAvailable
  if NO_DUNGEON then return nil, "nothing" end
  return { take = { { quest = { id = 201, title = "Dungeon quest" }, giver = { map = 1, x = 5, y = 5 } } },
   carried = {}, waiting = {} }
@@ -52,6 +54,7 @@ local opened, tracks = D.DualMainline.Open()
 emit({ classStatus = model.class.status, classCount = model.class.remaining,
  classFirst = model.class.tasks[1] and model.class.tasks[1].quest,
  dungeonStatus = model.dungeon.status, dungeonCount = model.dungeon.remaining,
+ pickupOnlyAvailable = onlyAvailableArg,
  opened = opened, classOpened = tracks and tracks.class, dungeonOpened = tracks and tracks.dungeon })
 `.replace(/NO_DUNGEON/g, flag).replace(/WRONG_CLASS/g, wrongClass ? "true" : "false");
   const [out] = runAddon({ stubs: ['stub_world.lua'], addons: ['Polestar'], login: true, script }).emitted;
@@ -65,6 +68,7 @@ test('class and dungeon tracks are evaluated together; completed class quests di
   assert.equal(out.classFirst, 102);
   assert.equal(out.dungeonStatus, 'ready');
   assert.equal(out.dungeonCount, 1);
+  assert.equal(out.pickupOnlyAvailable, true);
   assert.equal(out.opened, true);
   assert.equal(out.classOpened, true);
   assert.equal(out.dungeonOpened, true);
