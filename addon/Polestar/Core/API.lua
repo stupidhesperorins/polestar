@@ -161,7 +161,18 @@ function DungeonAPI.GetTasks(key)
 		local taskStart, taskFinish = q.start, q.finish
 		if (type(taskStart) ~= "table" or next(taskStart) == nil) and fullRecord then taskStart = rec.start or taskStart end
 		if (type(taskFinish) ~= "table" or next(taskFinish) == nil) and fullRecord then taskFinish = rec["end"] or taskFinish end
-		local objectiveText = q and D.ObjectiveText and D.ObjectiveText(q) or nil
+		local objectiveQuest = q
+		if fullRecord and (type(q.objectives) ~= "table" or #q.objectives == 0)
+			and type(rec.objectives) == "table" and #rec.objectives > 0 then
+			objectiveQuest = copy(q)
+			objectiveQuest.objectives = {}
+			for _, objective in ipairs(rec.objectives) do
+				objectiveQuest.objectives[#objectiveQuest.objectives + 1] = {
+					k = objective.type, id = objective.id, n = objective.count, name = objective.text,
+				}
+			end
+		end
+		local objectiveText = D.ObjectiveText and D.ObjectiveText(objectiveQuest) or nil
 		if not objectiveText and fullRecord and type(rec.objectives) == "table" then
 			local lines = {}
 			for _, objective in ipairs(rec.objectives) do
