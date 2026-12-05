@@ -120,7 +120,9 @@ local statusText = {
 	ready = "可交付",
 	available = "可接取",
 	waiting_level = "等级不足，等待等级",
-	blocked_prerequisite = "等待前置",
+	blocked_prerequisite = "等待必需前置任务",
+	blocked_parent = "先接取父任务并保留在任务日志",
+	missed_parent = "父任务已交付，子任务可能已错过",
 	blocked_requirement = "条件未满足",
 	unresolved = "数据待确认",
 	superseded = "已被互斥任务关闭",
@@ -220,6 +222,10 @@ local function render()
 		local prefix = ""
 		if task.kind == "prerequisite" or task.kind == "prerequisite_option" then
 			prefix = task.source == "preAny" and "[野外前置·任选其一] " or "[野外前置] "
+		elseif task.kind == "chain_candidate" then
+			prefix = "[任务链候选] "
+		elseif task.kind == "quest_parent" then
+			prefix = "[父任务·先接取并保留] "
 		elseif task.kind == "follow_up" then
 			prefix = task.required == false and "[后续候选] " or "[后续任务] "
 		end
