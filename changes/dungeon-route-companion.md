@@ -1,5 +1,5 @@
 ---
 section: players
 ---
-- The optional Polestar Dungeon Route companion tracks dungeon quests, their
-  mandatory prerequisites and follow-ups without changing the guide window.
+- Add an optional Polestar Dungeon Route mode inside the existing guide window,
+  with a faction-aware dungeon selector and progress-based quest recommendations.
