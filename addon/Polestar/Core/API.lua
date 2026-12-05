@@ -136,14 +136,15 @@ function DungeonAPI.GetTasks(key)
 		return true, block
 	end
 
-	local function add(id, kind, source, expand, required)
+	local function add(id, kind, source, expand, required, selectedAlternative)
 		if type(id) ~= "number" then
 			noteUnresolved(id or "invalid-quest-id")
 			return nil
 		end
 		local existing = byID[id]
 		if existing then
-			if required then existing.required = true end
+			if required and existing.status ~= "superseded" then existing.required = true end
+			if selectedAlternative then existing.selectedAlternative = true end
 			if expand and not existing.expanded then
 				existing.expanded = true
 				queue[#queue + 1] = id
@@ -163,18 +164,24 @@ function DungeonAPI.GetTasks(key)
 			block = "unresolved"
 		end
 		q = q or { id = id, title = rec.title, level = rec.level, minLevel = rec.minLevel }
+		local closedBy = q.closedBy or rec.closedBy or {}
+		local superseded = false
+		for _, closedID in ipairs(closedBy) do
+			if ns.Compat.IsOnQuest(closedID) or ns.Compat.IsQuestCompleted(closedID) then superseded = true; break end
+		end
 		local item = {
 			id = id, title = q.title or rec.title or ("Quest " .. id),
 			level = q.level or rec.level, minLevel = q.minLevel or rec.minLevel,
 			faction = q.faction or rec.faction, inside = q.inside and true or false,
 			kind = kind, source = source, required = required ~= false,
-			chain = copy(q.chain or {}), closedBy = copy(q.closedBy or rec.closedBy or {}),
+			chain = copy(q.chain or {}), closedBy = copy(closedBy),
 			start = copy(q.start), finish = copy(q.finish),
 			objectives = copy(q.objectives or rec.objectives or {}),
 			prerequisites = {}, prerequisiteGroups = {}, followUps = {},
-			block = block,
+			block = block, selectedAlternative = false,
 		}
-		item.status = block == "unresolved" and "unresolved" or questState(id, item.level, item.minLevel, block)
+		if superseded then item.required, item.status = false, "superseded"
+		else item.status = block == "unresolved" and "unresolved" or questState(id, item.level, item.minLevel, block) end
 		byID[id] = item
 		tasks[#tasks + 1] = item
 		if expand then
@@ -269,7 +276,8 @@ function DungeonAPI.GetTasks(key)
 				local group = { mode = "any", ids = {}, selected = chosen }
 				for _, option in ipairs(options) do
 					group.ids[#group.ids + 1] = option.id
-					add(option.id, "prerequisite", "preAny", option.id == chosen, option.id == chosen)
+					local alternative = add(option.id, "prerequisite", "preAny", option.id == chosen, option.id == chosen, option.id == chosen)
+					if alternative then alternative.selectedAlternative = option.id == chosen end
 					task.prerequisites[#task.prerequisites + 1] = option.id
 				end
 				if #options == 0 then
@@ -310,7 +318,9 @@ function DungeonAPI.GetTasks(key)
 				end
 			end
 			group.satisfied = satisfied
-			if not satisfied then allComplete = false end
+			if not satisfied then
+				allComplete = false
+				if task.status == "available" then task.status = "blocked_prerequisite" end end
 		end
 	end
 
