@@ -46,9 +46,10 @@ state automatically.
   pending required successor, an independent available task in the same
   dungeon may be handled next. When there is no active task, the route selects
   a required task that is currently available.
-- A task with a mapped outdoor giver points to that giver; an inside-dungeon
-  task points to the selected dungeon's entrance. The panel marks the chosen
-  row as **当前导航**.
+- An available outdoor task points to its pickup NPC; an inside-dungeon
+  task points to the selected dungeon's entrance. Once a task is ready to turn
+  in, navigation uses its finish NPC/location rather than sending the player
+  back to the original giver. The panel marks the chosen row as **当前导航**.
 - The selected dungeon never changes while any required task in it remains
   unfinished or unresolved. Only after all required tasks are complete does
   the route advance to the next applicable dungeon. Optional any-of alternatives
