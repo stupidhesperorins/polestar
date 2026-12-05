@@ -45,6 +45,39 @@ local function chooseInitial()
 	if best then DB.activeKey = best.key; return best.key end
 	for _, d in ipairs(dungeons or {}) do if hasTasks(d) then DB.activeKey = d.key; return d.key end end
 end
+local currentTask
+
+-- Prefer the next required quest that is available to accept. An accepted
+-- quest stays in the snapshot, but it must not hold the navigation target
+-- when another required quest in this same dungeon is already available.
+-- If a chain has not unlocked its next step yet, keep guiding the active
+-- quest rather than skipping its prerequisite.
+local function chooseTask(result)
+	local active
+	for _, task in ipairs(result and result.tasks or {}) do
+		if task.required and task.dataResolved ~= false then
+			if task.status == "available" then return task end
+			if not active and (task.status == "active" or task.status == "ready") then active = task end
+		end
+	end
+	return active
+end
+
+local function navigateTask(task)
+	if not task or not snapshot or not snapshot.dungeon then return end
+	local routeID = snapshot.dungeon.key .. ":" .. tostring(task.id)
+	if DB.navTaskID == routeID then return end
+	local D = Polestar and Polestar.Dungeons
+	local ok = false
+	if task.inside == true then
+		-- An inside quest is reached through this dungeon's own entrance.
+		if D and D.GuideTo then ok = D.GuideTo(snapshot.dungeon.key) end
+	elseif task.start and task.start.map and task.start.x and task.start.y then
+		if D and D.GuideToPoint then ok = D.GuideToPoint(task.start, task.title) end
+	end
+	if ok then DB.navTaskID = routeID end
+end
+
 local function refresh()
 	dirty = false
 	side = playerSide()
@@ -64,6 +97,7 @@ local function refresh()
 	local result, err = API.Dungeons.GetTasks(key)
 	if not result then snapshot, message = nil, "无法读取副本任务：" .. tostring(err); return end
 	snapshot, message = result, nil
+	currentTask = nil
 	local finished = {}
 	while result and result.complete do
 		finished[#finished + 1] = result.dungeon.name
@@ -76,7 +110,10 @@ local function refresh()
 		local nextResult, nextErr = API.Dungeons.GetTasks(following.key)
 		if not nextResult then message = "当前副本已完成，下一个副本数据暂不可用：" .. tostring(nextErr); return end
 		key, result, snapshot, DB.activeKey = following.key, nextResult, nextResult, following.key
+		DB.navTaskID = nil
 	end
+	currentTask = chooseTask(result)
+	navigateTask(currentTask)
 	if #finished > 0 and DEFAULT_CHAT_FRAME then
 		DEFAULT_CHAT_FRAME:AddMessage("|cff70c0ffPolestar：|r 已完成 " .. table.concat(finished, "、") .. "，现推荐 " .. snapshot.dungeon.name .. "。")
 	end
@@ -97,6 +134,7 @@ local function taskLabel(t)
 	elseif t.kind == "chain_candidate" then prefix = "[任务链候选·非必做] "
 	elseif t.kind == "quest_parent" then prefix = t.required == false and "[父任务候选] " or "[父任务·先接取并保留] "
 	elseif t.kind == "follow_up" then prefix = t.required == false and "[后续候选] " or "[后续任务] " end
+	if currentTask and currentTask.id == t.id then prefix = "[当前导航] " .. prefix end
 	local s = prefix .. (t.title or ("任务 " .. tostring(t.id))) .. "  ·  " .. (statusText[t.status] or tostring(t.status or "未知"))
 	if t.minLevel then s = s .. " · 最低等级 " .. t.minLevel elseif t.level then s = s .. " · 任务等级 " .. t.level end
 	if t.start and t.start.name then s = s .. "\n接取：" .. t.start.name end
@@ -214,7 +252,7 @@ local function createPanel(parts)
 				info.text = d.name
 				info.checked = snapshot and snapshot.dungeon.key == d.key
 				info.func = function()
-					DB.activeKey, DB.finished, dirty = d.key, nil, true
+					DB.activeKey, DB.finished, DB.navTaskID, dirty = d.key, nil, nil, true
 					refresh()
 					UIDropDownMenu_SetText(dropdown,d.name)
 					if GF.Layout then GF.Layout() end
@@ -234,7 +272,7 @@ local function createPanel(parts)
 	resetBtn:SetSize(76,22); resetBtn:SetPoint("RIGHT",refreshBtn,"LEFT",-5,0); resetBtn:SetText("重置")
 	refreshBtn:SetScript("OnClick",function() dirty=true; refresh(); if panel.psRender then panel.psRender() end end)
 	resetBtn:SetScript("OnClick",function()
-		DB.activeKey,DB.finished=nil,nil; dirty=true; refresh()
+		DB.activeKey,DB.finished,DB.navTaskID=nil,nil,nil; dirty=true; refresh()
 		if panel.psRender then panel.psRender() end
 	end)
 
