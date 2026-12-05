@@ -248,25 +248,30 @@ function DungeonAPI.GetTasks(key)
 						local found = false
 						for _, prev in ipairs(item.prerequisites) do if prev == pre then found = true end end
 						if not found then item.prerequisites[#item.prerequisites + 1] = pre end
-					elseif item.required and why ~= "excluded" then
-						noteUnresolved(pre, item.required)
+					elseif item.required then
+						noteUnresolved(why == "excluded" and ("excluded-prerequisite:" .. pre) or pre, true)
 					end
 				end
 				local anyGroup = {}
-				for _, pre in ipairs(rec.preAny or {}) do
+				local anyCandidates = rec.preAny or {}
+				for _, pre in ipairs(anyCandidates) do
 					local dependency, why = add(pre, "prerequisite_option", "preAny", false)
 					if why ~= "excluded" then anyGroup[#anyGroup + 1] = pre end
 					if not dependency and why ~= "excluded" then noteUnresolved(pre, false) end
 				end
-				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
+				if #anyGroup > 0 then
+					item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup
+				elseif #anyCandidates > 0 and item.required then
+					noteUnresolved("no-eligible-preAny-alternative:" .. id, true)
+				end
 				if type(rec.parent) == "number" then
 					local parent, why = add(rec.parent, "quest_parent", "parent", item.required)
 					if parent then
 						local found = false
 						for _, prev in ipairs(item.parents) do if prev == rec.parent then found = true end end
 						if not found then item.parents[#item.parents + 1] = rec.parent end
-					elseif item.required and why ~= "excluded" then
-						noteUnresolved(rec.parent, true)
+					elseif item.required then
+						noteUnresolved(why == "excluded" and ("excluded-parent:" .. rec.parent) or rec.parent, true)
 					end
 				end
 			end
