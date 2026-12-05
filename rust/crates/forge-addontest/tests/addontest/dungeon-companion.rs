@@ -603,3 +603,74 @@ emit({ shown = panel:IsShown(), hasOutdoorLabel = text:find("[野外前置]", 1,
 	.remove(0);
 	assert_eq!(out, json!({ "shown": true, "hasOutdoorLabel": true, "hasObjective": true }));
 }
+
+
+#[test]
+fn companion_moves_to_the_next_unaccepted_task_inside_the_same_dungeon() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		addons: vec![
+			Addon::files("Polestar", &FILES),
+			Addon::files("Polestar_DungeonRoute", &["Polestar_DungeonRoute.lua"]),
+		],
+		script: r#"
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 35 end
+Polestar.API.Dungeons.List = function()
+	return {
+		{ key = "first", name = "First dungeon", minLevel = 20, quests = { A = 2, H = 0 } },
+		{ key = "second", name = "Second dungeon", minLevel = 30, quests = { A = 1, H = 0 } },
+	}
+end
+local phase = 1
+local calls = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	calls[key] = (calls[key] or 0) + 1
+	if key == "second" then
+		return { dungeon = { key = key, name = "Second dungeon" }, complete = false, tasks = {
+			{ id = 204, title = "Other dungeon quest", required = true, status = "available", dataResolved = true },
+		} }
+	end
+	local tasks
+	if phase == 1 then
+		tasks = {
+			{ id = 201, title = "Already accepted", required = true, status = "active", dataResolved = true },
+			{ id = 202, title = "Next quest", required = true, status = "available", dataResolved = true,
+				inside = false, start = { map = 1, x = 0.25, y = 0.35, name = "Quest giver" } },
+			{ id = 203, title = "Still blocked", required = true, status = "blocked_prerequisite", dataResolved = true },
+		}
+	else
+		tasks = {
+			{ id = 201, title = "Already accepted", required = true, status = "active", dataResolved = true },
+			{ id = 202, title = "Now accepted", required = true, status = "active", dataResolved = true },
+			{ id = 203, title = "Next series step", required = true, status = "available", dataResolved = true,
+				inside = true },
+		}
+	end
+	return { dungeon = { key = key, name = "First dungeon" }, faction = "Alliance", level = 35,
+		complete = false, tasks = tasks, unresolved = {} }
+end
+local nav = {}
+Polestar.Dungeons = {
+	GuideToPoint = function(point, label) nav[#nav + 1] = { kind = "giver", label = label }; return true end,
+	GuideTo = function(key) nav[#nav + 1] = { kind = "entrance", key = key }; return true end,
+}
+stub.login()
+assert(PolestarDungeonRouteDB.activeKey == "first", "the route must stay in the selected dungeon")
+assert(#nav == 1 and nav[1].kind == "giver" and nav[1].label == "Next quest",
+	"accepting one quest should navigate to the next available quest, not another dungeon")
+phase = 2
+stub.fire("QUEST_ACCEPTED")
+assert(PolestarDungeonRouteDB.activeKey == "first", "an unfinished dungeon must remain selected")
+assert(#nav == 2 and nav[2].kind == "entrance" and nav[2].key == "first",
+	"an unlocked inside-dungeon follow-up should navigate to this dungeon's entrance")
+assert(calls.second == nil, "do not load the next dungeon while required tasks remain")
+emit({ active = PolestarDungeonRouteDB.activeKey, navCount = #nav,
+	firstTarget = nav[1].label, secondTarget = nav[2].kind, secondDungeonCalls = calls.second or 0 })
+"#.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out, json!({ "active": "first", "navCount": 2,
+		"firstTarget": "Next quest", "secondTarget": "entrance", "secondDungeonCalls": 0 }));
+}
