@@ -207,7 +207,6 @@ function DungeonAPI.GetTasks(key)
 				for _, pre in ipairs(rec.preAny or {}) do
 					local dependency, why = add(pre, "prerequisite_option", "preAny", false)
 					if why ~= "excluded" then anyGroup[#anyGroup + 1] = pre end
-					if not dependency and why ~= "excluded" then noteUnresolved(pre, false) end
 				end
 				if #anyGroup > 0 then item.prerequisiteAny[#item.prerequisiteAny + 1] = anyGroup end
 				for _, follow in ipairs(C.FollowUps(id) or {}) do
