@@ -191,11 +191,15 @@ what changed.
 a detached copy of the dungeon summaries, or `nil, reason` when the
 journal is unavailable. `GetTasks(key)` returns a detached snapshot:
 `{ dungeon, faction, level, tasks, unresolved, complete }`. Tasks
-identify their origin with `kind` (`dungeon`,
-`prerequisite`, or `follow_up`) and include quest IDs, titles,
-level requirements, objectives, prerequisite IDs, follow-up IDs, and a
-`status` (`completed`, `active`, `ready`,
-`available`, `waiting_level`, or a blocked/unresolved status).
+identify their origin with `kind` (`dungeon`, `prerequisite`,
+`prerequisite_option`, or `follow_up`) and include quest IDs, titles,
+level requirements, objectives, prerequisite IDs, alternative prerequisite
+groups in `prerequisiteAny`, follow-up IDs, and a `status`
+(`completed`, `active`, `ready`, `available`, `waiting_level`,
+or a blocked/unresolved status). The `required` field distinguishes tasks
+that must be finished from optional choices. Entries in one
+`prerequisiteAny` group are alternatives: completing any one satisfies
+that prerequisite group; they are not an AND list.
 The snapshot is read-only from the caller's perspective. Missing journal or
 Codex records are reported in `unresolved` and prevent `complete`
 from being true. These calls are additive and do not change API version 1.
