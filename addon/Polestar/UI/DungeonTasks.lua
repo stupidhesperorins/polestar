@@ -6,7 +6,7 @@ local L = ns.L
 local DT = {}
 UI.DungeonTasks = DT
 
-local root, shell, list, body, title, summary, status, pick, hand, entrance
+local root, body, title, summary, status, pick, hand, entrance
 local selected
 local rows = {}
 
@@ -73,20 +73,14 @@ local function makeRow(parent, i)
 	rows[i] = b
 	return b
 end
-local function make()
+local function make(parent)
 	if root then return end
-	root = CreateFrame("Frame", nil, shell.Main)
-	root:SetAllPoints(shell.Main)
-	list = CreateFrame("Frame", nil, root)
-	list:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
-	list:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", 0, 0)
-	list:SetWidth(330)
-	list.Scroll = W.Scroll(list)
-	list.Scroll:SetAllPoints(list)
-	list.Body = list.Scroll.Child
+	root = CreateFrame("Frame", nil, parent)
+	root:SetAllPoints(parent)
 	body = CreateFrame("Frame", nil, root)
-	body:SetPoint("TOPLEFT", list, "TOPRIGHT", 12, 0)
-	body:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -12, 0)
+	body:SetAllPoints(root)
+	body:SetPoint("TOPLEFT", root, "TOPLEFT", 12, -8)
+	body:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -12, 8)
 	title = W.Text(body, "hero", "text")
 	title:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -22)
 	summary = W.Text(body, "body", "textDim")
@@ -111,9 +105,8 @@ local function make()
 	entrance:SetPoint("LEFT", hand, "RIGHT", 8, 0)
 end
 
-function DT.Build(parent, hub)
-	shell = hub
-	make()
+function DT.Build(parent)
+	make(parent)
 end
 
 function DT.Nav()
