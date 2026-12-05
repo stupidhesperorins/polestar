@@ -41,9 +41,11 @@ state automatically.
   blocked. As soon as that chain unlocks its next required step, navigation
   moves forward; if the unlocked step is marked as inside the dungeon, the
   target becomes that dungeon's entrance immediately.
-- Unrelated available quests do not interrupt an active chain. If no chain
-  successor is unlocked, the active task remains the target. When there is no
-  active task, the route selects a required task that is currently available.
+- Unrelated available quests do not interrupt an active chain when a
+  required successor is known but still blocked. If the active task has no
+  pending required successor, an independent available task in the same
+  dungeon may be handled next. When there is no active task, the route selects
+  a required task that is currently available.
 - A task with a mapped outdoor giver points to that giver; an inside-dungeon
   task points to the selected dungeon's entrance. The panel marks the chosen
   row as **当前导航**.
