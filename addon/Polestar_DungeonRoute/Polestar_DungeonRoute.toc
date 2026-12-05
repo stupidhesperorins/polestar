@@ -1,4 +1,7 @@
 ## Interface: 16001
+## Version: 0.1.0
+## Author: Polestar contributors
+## X-License: GPL-3.0-only
 ## Title: Polestar Dungeon Route
 ## Title-zhCN: Polestar 副本任务路线
 ## Notes: Dungeon-only quest tracking for Polestar
