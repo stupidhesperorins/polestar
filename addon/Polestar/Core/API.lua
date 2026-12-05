@@ -180,15 +180,21 @@ function DungeonAPI.GetTasks(key)
 		end
 		local questFaction = q.faction or (fullRecord and rec.faction)
 		if questFaction and questFaction ~= side then return nil, "excluded" end
-		local taskObjectives = q.objectives
-		if (type(taskObjectives) ~= "table" or #taskObjectives == 0) and fullRecord then
-			taskObjectives = rec.objectives
-		end
 		local taskStart, taskFinish = journalQuest and q.start or nil, journalQuest and q.finish or nil
 		local startIDs = fullRecord and rec.start or nil
 		local finishIDs = fullRecord and rec["end"] or nil
 		local objectiveQuest = q
-		if fullRecord and (type(q.objectives) ~= "table" or #q.objectives == 0)
+		-- Codex-only quest records use { type, count, text }; dungeon journal
+		-- records use { k, n, name }. Normalize the former to the latter.
+		if fullRecord and not journalQuest and type(rec.objectives) == "table" then
+			objectiveQuest = copy(q)
+			objectiveQuest.objectives = {}
+			for _, objective in ipairs(rec.objectives) do
+				objectiveQuest.objectives[#objectiveQuest.objectives + 1] = {
+					k = objective.type, id = objective.id, n = objective.count, name = objective.text,
+				}
+			end
+		elseif fullRecord and (type(q.objectives) ~= "table" or #q.objectives == 0)
 			and type(rec.objectives) == "table" and #rec.objectives > 0 then
 			objectiveQuest = copy(q)
 			objectiveQuest.objectives = {}
