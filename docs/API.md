@@ -38,6 +38,8 @@ Polestar.Lookup.BuildGuide(kind, id) -> guide | nil, reason
 Polestar.RegisterGuide(guide) -> true | false, reason
 Polestar.Engine.SetGuide(guideId) -> true | false
 Polestar.API.ReplaceSteps(guideId, steps) -> true | false, reason
+Polestar.API.Dungeons.List() -> dungeons | nil, reason
+Polestar.API.Dungeons.GetTasks(key) -> result | nil, reason
 Polestar.Compat.IsOnQuest(questID) -> boolean
 Polestar.Compat.IsQuestCompleted(questID) -> boolean
 Polestar.Compat.IsQuestReadyForTurnIn(questID) -> boolean
@@ -181,3 +183,19 @@ For contributors: forge-addontest's `api.rs` pins this page. It calls each
 call listed above as written here and checks what it returns and fires, so a
 change that breaks one fails it until the version goes up and this page says
 what changed.
+
+
+### Dungeon journal data for companion addons
+
+`Polestar.API.Dungeons.List()` loads the dungeon journal pack and returns
+a detached copy of the dungeon summaries, or `nil, reason` when the
+journal is unavailable. `GetTasks(key)` returns a detached snapshot:
+`{ dungeon, faction, level, tasks, unresolved, complete }`. Tasks
+identify their origin with `kind` (`dungeon`,
+`prerequisite`, or `follow_up`) and include quest IDs, titles,
+level requirements, objectives, prerequisite IDs, follow-up IDs, and a
+`status` (`completed`, `active`, `ready`,
+`available`, `waiting_level`, or a blocked/unresolved status).
+The snapshot is read-only from the caller's perspective. Missing journal or
+Codex records are reported in `unresolved` and prevent `complete`
+from being true. These calls are additive and do not change API version 1.
