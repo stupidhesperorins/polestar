@@ -32,7 +32,7 @@ D.ObjectiveText = function(q)
 end
 C.Quest = function(id)
 	if id == 100 then return {
-		id = id, title = "Dungeon quest", pre = { 200 }, preAny = {},
+		id = id, title = "Dungeon quest", pre = { 200, 101 }, preAny = {},
 		start = { npc = { 123 } }, ["end"] = { npc = { 456 } },
 		objectives = { { type = "kill", id = 789, count = 2, text = "Defeat the dungeon boss" } },
 	} end
@@ -53,7 +53,7 @@ local found = {}
 for _, task in ipairs(result.tasks) do found[task.id] = task end
 assert(found[100] and found[101] and found[200], "journal, chain and outdoor prerequisite must all be tracked")
 assert(found[200].kind == "prerequisite" and found[200].required == true)
-assert(found[101].kind == "dungeon" and found[101].required == true)
+assert(found[101].kind == "prerequisite" and found[101].required == true)
 assert(found[100].objectiveText == "Defeat the dungeon boss")
 assert(found[200].objectiveText == "Destroy the ward", "Codex-only prerequisites receive objective text")
 assert(found[100].start.npc[1] == 123 and found[100].finish.npc[1] == 456,
