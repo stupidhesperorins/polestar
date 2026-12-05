@@ -38,6 +38,8 @@ Polestar.Lookup.BuildGuide(kind, id) -> guide | nil, reason
 Polestar.RegisterGuide(guide) -> true | false, reason
 Polestar.Engine.SetGuide(guideId) -> true | false
 Polestar.API.ReplaceSteps(guideId, steps) -> true | false, reason
+Polestar.API.Dungeons.List() -> dungeons | nil, reason
+Polestar.API.Dungeons.GetTasks(key) -> result | nil, reason
 Polestar.Compat.IsOnQuest(questID) -> boolean
 Polestar.Compat.IsQuestCompleted(questID) -> boolean
 Polestar.Compat.IsQuestReadyForTurnIn(questID) -> boolean
@@ -181,3 +183,66 @@ For contributors: forge-addontest's `api.rs` pins this page. It calls each
 call listed above as written here and checks what it returns and fires, so a
 change that breaks one fails it until the version goes up and this page says
 what changed.
+
+
+### Dungeon journal data for companion addons
+
+`Polestar.API.Dungeons.List()` loads the dungeon journal pack and returns
+a detached copy of the dungeon summaries, or `nil, reason` when the
+journal is unavailable. `GetTasks(key)` returns a detached snapshot:
+`{ dungeon, faction, level, tasks, unresolved, complete }`.
+
+Tasks identify their origin with `kind`:
+- `dungeon`: a quest listed on the dungeon journal page
+- `prerequisite`: a mandatory all-of outdoor or dungeon prerequisite
+- `prerequisite_option`: one optional member of an any-of prerequisite group
+- `chain_candidate`: an extra entry from the journal's capped chain list; it is
+  displayed for context but is not mandatory unless Codex prerequisite data
+  independently marks it as required
+- `quest_parent`: a quest that must be in the quest log before its child can
+  be accepted
+- `follow_up`: a quest whose Codex prerequisite data names a tracked quest;
+  it is required only when the tracked quest appears in the child's all-of
+  `pre` list. A child that names it only in `preAny` is a visible optional
+  follow-up candidate
+
+Each task includes its quest ID, title, level requirements, an
+`inside` flag when a journal page establishes whether it starts in the
+instance (`true` inside, `false` outside, `nil` unknown), normalized
+pickup/turn-in places in `start` and `finish` when the journal provides
+them, and raw Codex giver/ender IDs in `startIDs` and `finishIDs` when
+available. It also includes objectives and localized `objectiveText`,
+dependency IDs, `required`, `dataResolved`, and `status`.
+The `status` can be `completed`, `active`, `ready`, `available`,
+`waiting_level`, `blocked_prerequisite`, `blocked_parent`,
+`missed_parent`, `unresolved`, or `superseded`.
+
+The journal's `chain` array is a capped list of ancestors that can include
+mandatory prerequisites, any-of alternatives, and breadcrumbs. It is not
+itself an all-required list. The API therefore treats its entries as
+`chain_candidate` rows and relies on complete Codex records to identify
+blocking relationships:
+
+- Every ID in `prerequisites` must be completed.
+- Each group in `prerequisiteAny` is an OR group: one member must be
+  completed. Alternatives are not an AND list.
+- Where a Codex record exposes `parent`, that parent must be in the quest log
+  (`active` or `ready`) before the child is taken. Once the child is already
+  active, ready, or completed, the parent no longer needs to remain in the log.
+- A `closedBy` alternative that was accepted or completed marks the original
+  task `superseded`; a superseded task is resolved, but does not by itself
+  satisfy an unrelated any-of prerequisite group.
+
+Class-only and wrong-faction quests are excluded from the displayed tasks.
+If a required relationship points only to an excluded or missing quest, or
+the journal/Codex page is incomplete, the relationship is reported in
+`unresolved` and `complete` remains false. Missing optional alternatives
+do not block a group when another listed member is confirmed completed.
+
+`complete` becomes true only when every required quest task is confirmed
+completed or resolved by a valid mutually exclusive alternative, and all
+mandatory dependency conditions are satisfied. Optional chain candidates and
+preAny-only follow-up candidates do not by themselves hold the route open.
+
+The snapshot is read-only from the caller's perspective. These calls are
+additive and do not change API version 1.

@@ -1,0 +1,11 @@
+## Interface: 16001
+## Version: 0.3.0
+## Author: Polestar contributors
+## X-License: GPL-3.0-only
+## Title: Polestar Dual Mainline
+## Title-zhCN: Polestar 双主线任务模块
+## Notes: Adds an automatic dungeon and class quest dual-track view inside the Polestar guide window
+## Notes-zhCN: 在 Polestar 原指南窗口内自动显示副本与职业双主线任务
+## Dependencies: Polestar
+## SavedVariablesPerCharacter: PolestarDungeonRouteDB
+Polestar_DungeonRoute.lua
