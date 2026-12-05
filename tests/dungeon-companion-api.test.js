@@ -188,3 +188,51 @@ emit({ status = result.tasks[1].status, complete = result.complete })
 `);
 	assert.deepEqual(out, { status: 'active', complete: false });
 });
+
+
+test('companion route stays on a dungeon until its full snapshot is complete, then stops at the end', () => {
+	const [out] = runAddon({
+		addons: ['Polestar'],
+		login: true,
+		script: `
+UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 35 end
+local summaries = {
+	{ key = "first", name = "First Dungeon", minLevel = 20, quests = { A = 1, H = 0 } },
+	{ key = "second", name = "Second Dungeon", minLevel = 30, quests = { A = 1, H = 0 } },
+	{ key = "horde-only", name = "Horde Dungeon", minLevel = 20, quests = { A = 0, H = 1 } },
+}
+local first = { dungeon = { name = "First Dungeon" }, faction = "Alliance", level = 35, complete = false,
+	tasks = { { id = 901, title = "First task", kind = "dungeon", required = true, status = "completed" },
+		{ id = 902, title = "Unfinished follow-up", kind = "follow_up", required = true, status = "available" } }, unresolved = {} }
+local second = { dungeon = { name = "Second Dungeon" }, faction = "Alliance", level = 35, complete = false,
+	tasks = { { id = 903, title = "Second task", kind = "dungeon", required = true, status = "available" } }, unresolved = {} }
+Polestar.API.Dungeons.List = function() return summaries end
+local calls = {}
+Polestar.API.Dungeons.GetTasks = function(key)
+	calls[key] = (calls[key] or 0) + 1
+	if key == "first" then return first end
+	if key == "second" then return second end
+	return nil, "unknown"
+end
+local addon = assert(loadfile("addon/Polestar_DungeonRoute/Polestar_DungeonRoute.lua"))
+addon("Polestar_DungeonRoute", {})
+SlashCmdList.POLESTARDUNGEONROUTE("")
+assert(PolestarDungeonRouteDB.activeKey == "first", "route starts at first Alliance dungeon")
+assert(calls.second == nil, "a completed single task must not advance past an unfinished follow-up")
+first.complete = true
+stub.fire("QUEST_TURNED_IN")
+assert(PolestarDungeonRouteDB.activeKey == "second", "route advances only after complete=true")
+assert(calls["horde-only"] == nil, "other-faction dungeons are skipped")
+second.complete = true
+stub.fire("QUEST_TURNED_IN")
+assert(PolestarDungeonRouteDB.finished == true and PolestarDungeonRouteDB.activeKey == nil,
+	"the route terminates after the last applicable dungeon")
+local savedCalls = calls.second
+stub.fire("QUEST_LOG_UPDATE")
+assert(calls.second == savedCalls, "finished route does not resume or recommend more tasks")
+emit({ active = PolestarDungeonRouteDB.activeKey or "none", finished = PolestarDungeonRouteDB.finished, firstCalls = calls.first, secondCalls = calls.second })
+`,
+	}).emitted;
+	assert.deepEqual(out, { active: 'none', finished: true, firstCalls: 2, secondCalls: 2 });
+});
