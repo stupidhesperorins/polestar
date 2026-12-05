@@ -56,6 +56,8 @@ assert(found[200].kind == "prerequisite" and found[200].required == true)
 assert(found[101].kind == "prerequisite" and found[101].required == true)
 assert(found[100].objectiveText == "Defeat the dungeon boss")
 assert(found[200].objectiveText == "Destroy the ward", "Codex-only prerequisites receive objective text")
+assert(found[200].objectives[1].k == "kill" and found[200].objectives[1].n == 1,
+	"Codex-only prerequisite objectives use the public journal schema")
 assert(found[100].startIDs.npc[1] == 123 and found[100].finishIDs.npc[1] == 456,
 	"Codex-only giver and ender references are preserved as ID lists")
 assert(found[100].objectives[1].k == "kill" and found[100].objectives[1].n == 2,
