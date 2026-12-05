@@ -116,7 +116,7 @@ function DT.Nav()
 		if d.kind == "dungeon" then
 			local c = counts(d.key)
 			out[#out + 1] = { key = d.key, label = d.name, icon = "icon-dungeon",
-				count = tostring(c.done) .. "/" .. tostring(c.total) }
+				count = c.total }
 		end
 	end
 	if not selected and out[1] then selected = out[1].key end
@@ -157,12 +157,13 @@ function DT.Render()
 		string.format(L["Not yet accepted: %d"], c.open),
 		"",
 		L["Quest status is read from the character's quest log and completion history."],
-		L["Outdoor prerequisites and level-locked follow-ups must be completed before this dungeon can be considered finished."],
+		"野外前置和等级未开放的后续任务不会自动视为完成。",
 	}
 	for _, q in ipairs(dungeonQuests(selected)) do
 		local s = questState(q.id)
 		local label = s == "done" and L["Completed"] or s == "active" and L["In progress"] or s == "turnin" and L["Ready to turn in"] or L["Not accepted"]
-		lines[#lines + 1] = (q.title or (L["Quest"] .. " " .. q.id)) .. "  —  " .. label
+		local kind = q.inside and "副本内任务" or "野外前置/后续"
+		lines[#lines + 1] = (q.title or ("任务 " .. q.id)) .. "  —  " .. label .. "  ·  " .. kind
 	end
 	status:SetText(table.concat(lines, "\n"))
 	pick:Show(); hand:Show(); entrance:Show()
