@@ -170,12 +170,12 @@ local function createPanel(parts)
 	local F, nav, body, foot = parts.F, parts.nav, parts.body, parts.foot
 	if not (F and nav and body) then return end
 	local W = Polestar.Widgets
-	local button = W and W.Button and W.Button(nav, "副本", function()
+	local button = W and W.Button and W.Button(nav, "双主线", function()
 		active = not active
 		if active then dirty = true; refresh() end
 		if GF.Render then GF.Render() end
 		if GF.Layout then GF.Layout() end
-	end, {width=48,height=22})
+	end, {width=58,height=22})
 	if button then
 		button:SetPoint("LEFT", nav.Steps, "RIGHT", 5, 0)
 		button:SetFrameLevel(nav:GetFrameLevel()+5)
